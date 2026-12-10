@@ -734,20 +734,39 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.1.9 · SAFE FIT';
+if(versionLabel)versionLabel.textContent='V2.2.0 · CLEAR VIEW';
 
 
-// Mobile Safe Fit: CSS owns the viewport and safe-area geometry. Do not infer
-// status-bar reservations from screen.height or resize the page in the game loop.
-const APP_VERSION='2.1.9';
+// iOS reports different safe areas for legacy translucent and fresh installs.
+// Measure only on viewport/lifecycle events, never during steering or frame drawing.
+const APP_VERSION='2.2.0';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
+const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
+function readInsets(){const s=getComputedStyle(insetProbe);return {top:parseFloat(s.paddingTop)||0,bottom:parseFloat(s.paddingBottom)||0}}
 function syncInstalledPhone(){
-  document.documentElement.classList.toggle('nd-ios-installed',standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent));
+  const installed=isInstalledPhone();
+  document.documentElement.classList.toggle('nd-ios-installed',installed);
+  document.documentElement.classList.toggle('nd-ios-edge',installed&&readInsets().top>=40);
 }
+let fitQueued=false;
+function queueFit(){if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;syncInstalledPhone()})}
 syncInstalledPhone();
-window.addEventListener('pageshow',syncInstalledPhone);
-window.addEventListener('orientationchange',syncInstalledPhone,{passive:true});
-matchMedia('(display-mode: standalone)').addEventListener?.('change',syncInstalledPhone);
+window.addEventListener('pageshow',queueFit);
+window.addEventListener('resize',queueFit,{passive:true});
+window.addEventListener('orientationchange',queueFit,{passive:true});
+window.visualViewport?.addEventListener('resize',queueFit,{passive:true});
+matchMedia('(display-mode: standalone)').addEventListener?.('change',queueFit);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueFit()});
+// A local diagnostic for the real device; no information is sent anywhere.
+// Tap the version label on the launch screen if further fitting is needed.
+if(versionLabel){versionLabel.title='Tap on iPhone to show screen-fit measurements';versionLabel.addEventListener('click',()=>{
+  if(mode!=='iphone'||(state!=='ready'&&state!=='over')||modalKind)return;
+  const vv=window.visualViewport, ins=readInsets(), main=document.querySelector('main'), header=document.querySelector('header'), footer=$('thumb');
+  const bounds=e=>{const r=e.getBoundingClientRect();return Math.round(r.top)+'–'+Math.round(r.bottom)};
+  const vh=document.createElement('div');vh.style.cssText='position:fixed;visibility:hidden;pointer-events:none;width:0;height:100lvh;';document.body.appendChild(vh);const large=Math.round(vh.getBoundingClientRect().height);vh.remove();
+  alert('NEON DRIFT '+APP_VERSION+' · SCREEN FIT\nInstalled: '+standaloneApp()+' · edge: '+document.documentElement.classList.contains('nd-ios-edge')+'\nScreen: '+screen.width+' × '+screen.height+'\nWindow: '+innerWidth+' × '+innerHeight+'\nVisual: '+(vv?Math.round(vv.height)+' / offset '+Math.round(vv.offsetTop):'n/a')+'\nLarge viewport: '+large+'\nSafe top/bottom: '+ins.top+' / '+ins.bottom+'\nShell: '+bounds(main)+'\nHeader: '+bounds(header)+'\nArena: '+bounds($('arena'))+'\nThumb: '+bounds(footer));
+})}
 
 // Check the published version when an installed app is opened or resumed.
 // Never reload an active/paused run or discard a menu selection. A cache-

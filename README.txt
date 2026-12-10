@@ -1,4 +1,4 @@
-NEON DRIFT 2.1.9 — SAFE FIT
+NEON DRIFT 2.2.0 — CLEAR VIEW
 
 Extract this ZIP and upload all files directly to the existing GitHub Pages repository root (replace matching files). Keep any existing sectors/ artwork and unrelated files. Commit changes. Reload the same game URL; saved scores and ships use the same storage keys.
 
@@ -19,3 +19,5 @@ New app branding: the browser/desktop ICO, iPhone apple-touch-icon, 192px and 51
 2.1.8: removed forced physical-screen-height expansion on iPhone, account for status/home-bar regions already excluded by iOS, and improve selected fire-side button contrast. PC layout and gameplay unchanged. Upload the complete package over the existing site and retain sector artwork.
 
 2.1.9: fixed mobile shell uses CSS safe-area insets once, with conservative standalone iPhone portrait minimums. Separate landscape layout: wider arena, single-row header, compact side-by-side footer and two-column launch menu. No physical-screen-height guessing. PC and gameplay code unchanged. Real iOS verification still required.
+
+2.2.0: removes the deprecated translucent iOS status-bar meta tag and uses a sticky opaque header in installed iPhone mode. Existing edge-to-edge installs keep controls below the native blur band and use the large viewport in portrait. No screen-height override for fresh/non-edge installs or Safari tabs. Tap the version label on the launch screen to see local screen-fit measurements; no information is transmitted. Existing saves and PC gameplay are untouched. Older home-screen installations may retain their original status-bar style. Do not delete the installed app or clear website storage to troubleshoot. Test on actual iPhone before relying on the new fit.
