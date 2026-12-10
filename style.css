@@ -706,3 +706,18 @@ body.mode-iphone #crt{font-size:9px;min-width:34px;padding-left:3px;padding-righ
 
 /* 2.3.4 — themed fleet section, Hangar and preflight only. */
 .fleet-group-heading{font:800 13px ui-monospace,monospace;color:var(--accent,#99f2e6);text-transform:uppercase;margin:17px 0 9px;letter-spacing:.4px}.ship-theme{font-size:10px;line-height:1.3;color:#a9c1dc;font-weight:600;overflow-wrap:anywhere}.ship-choice .ship-theme{margin-top:-3px}
+
+/* 2.3.6 — Touch Lock. Preserve native vertical menu scrolling without pinch or
+   double-tap magnification. Arena/steering keep their existing touch-action:none. */
+@media (any-pointer:coarse){
+  html{touch-action:pan-y;overscroll-behavior-x:none;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+}
+body.mode-iphone{touch-action:pan-y;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body.mode-iphone main,body.mode-iphone header,body.mode-iphone .stage-info,body.mode-iphone #flight-panel{min-width:0;max-width:100%;touch-action:pan-y}
+body.mode-iphone #flight-panel,body.mode-iphone #overlay .card,body.mode-iphone .panel-scroll{overflow-x:hidden}
+body.mode-iphone .stage-info{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+body.mode-iphone #atomic-status{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.mode-iphone #toast{max-width:100%;overflow-wrap:anywhere}
+@media(orientation:landscape) and (max-height:600px){
+  body.mode-iphone .stage-info{grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto)}
+}

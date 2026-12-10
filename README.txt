@@ -1,3 +1,15 @@
+NEON DRIFT 2.3.7 — POWER REWARDS
+
+Easy earns 1x, Medium 1.5x, Hard 2x on every score award, including combat combos, double-points events, time, bosses, bonus stages and sector rewards. Difficulty bonuses count toward ship unlocks and records, but not sector progression or Atomic charging. Atomic retains its pre-difficulty score thresholds and immediately banks every live star in the field before clearing hazards; the award is visible in the toast and Atomic timer. Existing saves and previous leaderboard scores are retained unchanged (old Medium/Hard scores are not retroactively multiplied). Upload all 11 files, keeping sector art.
+
+NEON DRIFT 2.3.6 — TOUCH LOCK
+
+Mobile game viewport requests a fixed 1x scale, with WebKit gesture and multi-touch move protection against browser page zoom. Vertical menu scrolling, ordinary taps, simultaneous steering and fire, PC controls, existing layout and saved records remain intact. Mobile HUD text is constrained to the screen width. System accessibility zoom is not changed. Upload all 11 files to the same GitHub Pages root; retain sector artwork.
+
+NEON DRIFT 2.3.5 — EVENT HORIZON
+
+Singularity Vortex now pulls hostile objects and enemy fire from the entire battlefield for six seconds. Normal hostile drift is suspended during attraction; newly spawned hazards are affected on the next frame. Collapse clears remaining hostile objects and fire, with the original 8 boss core damage and 2 damage per surviving turret at any distance. Stars and friendly pickups are unaffected. The visible black hole stays compact, with a full-arena perimeter and collapse wave. Upload all 11 files to your existing GitHub Pages root, retaining sector art and saves.
+
 NEON DRIFT 2.3.4 — LEGENDS FLEET
 
 Seven original, fan-inspired fighters in a separate Hangar and Preflight section. Not official franchise designs. New ships use existing best-score and lifetime-boss unlock rules; all old ships and saved cosmetics are retained. Factory paint and panels show unique two-tone markings during play and docking. Custom paint and armor override those markings.
