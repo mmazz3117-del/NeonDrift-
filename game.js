@@ -30,9 +30,9 @@ let audioCtx=null,audioMaster=null,muted=false,activeAudioVoices=0;
 const MAX_AUDIO_VOICES=32;
 try{muted=localStorage.getItem('neon-drift-muted')==='true'}catch{}
 function soundUI(){$('sound').textContent=muted?'SOUND OFF':'SOUND ON';$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'Enable sound effects':'Mute sound effects')}
-function audioGate(){if(audioMaster&&audioCtx){audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);audioMaster.gain.setValueAtTime(!muted&&!document.hidden&&(state==='playing'||state==='over'||state==='intermission')?.24:0,audioCtx.currentTime)}}
+function audioGate(){if(audioMaster&&audioCtx){audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);audioMaster.gain.setValueAtTime(!muted&&!document.hidden&&(state==='playing'||state==='over'||state==='intermission'||state==='docking'||state==='launching')?.24:0,audioCtx.currentTime)}}
 function unlockAudio(){if(muted)return;try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();audioMaster=audioCtx.createGain();audioMaster.connect(audioCtx.destination)}if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});audioGate()}catch{}}
-const soundNotes={intercept:[[880,260,.07,0,.085]],vortex:[[240,55,.55,0,.24],[600,125,.38,.08,.16]],phoenix:[[180,540,.30,0,.22],[480,960,.36,.12,.16]],charged:[[520,780,.10,0,.17],[780,1170,.14,.12,.21]],super:[[180,840,.38,0,.32],[95,58,.45,0,.25],[400,1100,.45,.1,.18]],warp:[[145,470,.28,0,.18],[330,660,.32,.07,.16]],boss:[[145,95,.23,0,.26],[95,62,.35,.28,.26],[180,100,.24,.58,.18]],atomic:[[90,40,.5,0,.35],[440,880,.25,.08,.2],[880,1320,.25,.25,.15]],shot:[[620,160,.075,0,.12]],pickup:[[660,880,.09,0,.25],[880,1320,.14,.08,.22]],star:[[1100,1500,.06,0,.16]],hit:[[140,45,.2,0,.4]],rock:[[190,65,.09,0,.18]],level:[[523,523,.1,0,.25],[659,659,.1,.1,.25],[784,1046,.2,.2,.25]],over:[[440,330,.16,0,.25],[330,220,.16,.15,.25],[220,80,.3,.3,.25]]};
+const soundNotes={dock:[[330,180,.32,0,.13],[420,260,.38,.18,.11],[660,880,.12,.65,.14]],launch:[[180,520,.35,0,.16],[420,1050,.42,.22,.16]],intercept:[[880,260,.07,0,.085]],vortex:[[240,55,.55,0,.24],[600,125,.38,.08,.16]],phoenix:[[180,540,.30,0,.22],[480,960,.36,.12,.16]],charged:[[520,780,.10,0,.17],[780,1170,.14,.12,.21]],super:[[180,840,.38,0,.32],[95,58,.45,0,.25],[400,1100,.45,.1,.18]],warp:[[145,470,.28,0,.18],[330,660,.32,.07,.16]],boss:[[145,95,.23,0,.26],[95,62,.35,.28,.26],[180,100,.24,.58,.18]],atomic:[[90,40,.5,0,.35],[440,880,.25,.08,.2],[880,1320,.25,.25,.15]],shot:[[620,160,.075,0,.12]],pickup:[[660,880,.09,0,.25],[880,1320,.14,.08,.22]],star:[[1100,1500,.06,0,.16]],hit:[[140,45,.2,0,.4]],rock:[[190,65,.09,0,.18]],level:[[523,523,.1,0,.25],[659,659,.1,.1,.25],[784,1046,.2,.2,.25]],over:[[440,330,.16,0,.25],[330,220,.16,.15,.25],[220,80,.3,.3,.25]]};
 function sfx(kind){if(muted||!audioCtx||audioCtx.state!=='running'||document.hidden||state==='paused'||state==='ready')return;try{for(const [from,to,duration,delay,volume] of soundNotes[kind]||[]){if(activeAudioVoices>=MAX_AUDIO_VOICES)break;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),at=audioCtx.currentTime+delay;osc.type=kind==='hit'||kind==='rock'?'triangle':'sine';osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+duration);gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);osc.connect(gain);gain.connect(audioMaster);osc.start(at);osc.stop(at+duration+.02);activeAudioVoices++;osc.onended=()=>{activeAudioVoices=Math.max(0,activeAudioVoices-1);osc.disconnect();gain.disconnect()}}}catch{}}
 $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('neon-drift-muted',String(muted))}catch{}soundUI();if(!muted)unlockAudio();audioGate()});soundUI();
 const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -147,6 +147,7 @@ const upgrades=[
   {id:'salvage',icon:'★',name:'Star collector',desc:'+10 points per star',cap:3},
   {id:'defense',icon:'◎',name:'Point defense',desc:'+3px projectile interception radius',cap:3},
   {id:'reactor',icon:'⚡',name:'Reactor tuning',desc:'+10% superweapon charge gain',cap:3},
+  {id:'squadron',icon:'✦',name:'Squadron reinforcement',desc:'Recruit an escort if space permits; +10s wingman duration per rank',cap:3},
   {id:'repair',icon:'♥',name:'Field repair',desc:'Restore one lost shield',cap:99}
 ];
 const superWeapons=[
@@ -174,11 +175,29 @@ function cosmeticsFor(id){return cleanCosmetics(profile.cosmetics[id]||{})}
 function hullPaint(sh){return paintOptions[cosmeticsFor(sh.id).paint][1]||sh.color}
 let flightCosmetics=cleanCosmetics(),wingmen=[],wingSpawn=18,encounterClock=24,encounterIndex=0;
 function resetFleet(){wingmen=[];wingSpawn=18;encounterClock=24;encounterIndex=0;flightCosmetics=cosmeticsFor(activeShip.id)}
-function reinforce(){if(wingmen.length<3)wingmen.push({ttl:35,clock:0});else{wingmen.sort((a,b)=>a.ttl-b.ttl);wingmen[0].ttl=35}runStats.wingmen++;notify('WINGMEN · '+wingmen.length+'/3 · 35s REINFORCEMENT');sfx('charged')}
-function wingPositions(){const n=wingmen.length,step=Math.min(43,Math.max(20,(w-36)/4)),side=x<w/2?1:-1;const offsets=[side*step,-side*step,side*2*step,-side*2*step,side*3*step,-side*3*step];const slots=offsets.map(o=>x+o).filter(px=>px>=12&&px<=w-12).slice(0,n);while(slots.length<n)slots.push(Math.max(12,Math.min(w-12,x+side*step*(slots.length+1))));return slots.map((px,i)=>({x:px,y:shipY()-13-(i===2?15:0)}))}
+// Formation slots belong to individual wingmen for their entire flight.
+// Expiring or refreshing a wingman never reorders the other escorts.
+function wingDuration(){return 35+10*(runUpgrades.squadron||0)}
+function reinforce(){
+  const duration=wingDuration();
+  if(wingmen.length<3){const slot=[0,1,2].find(id=>!wingmen.some(a=>a.slot===id));wingmen.push({ttl:duration,clock:0,slot})}
+  else{const shortest=wingmen.reduce((a,b)=>b.ttl<a.ttl?b:a);shortest.ttl=Math.max(shortest.ttl,duration)}
+  runStats.wingmen++;notify('WINGMEN · '+wingmen.length+'/3 · '+duration+'s REINFORCEMENT');sfx('charged')
+}
+function wingPositions(){
+  const step=Math.min(43,Math.max(20,(w-36)/4)),y=shipY();
+  return wingmen.map(a=>{
+    const dx=a.slot===0?-step:a.slot===1?step:0;
+    const px=Math.max(12,Math.min(w-12,x+dx));
+    // Compress the lateral gap at the edge, lifting the escort slightly so it
+    // never has to cross the player or cover the player sprite.
+    const edgeLift=a.slot===2?0:Math.max(0,step-Math.abs(px-x))*.65;
+    return {x:px,y:Math.max(12,y-(a.slot===2?66:24+edgeLift))};
+  });
+}
 function fleetTick(dt,speed){
   wingmen=wingmen.filter(a=>(a.ttl-=dt)>0);const positions=wingPositions();
-  wingmen.forEach((a,i)=>{if((a.clock-=dt)<=0){a.clock=.85+i*.1;if(bullets.length<180){const p=positions[i];bullets.push({x:p.x,y:p.y-10,vx:0,vy:-390,r:3,color:'#a6ffe7',homing:false,damage:1})}}});
+  wingmen.forEach((a,i)=>{if((a.clock-=dt)<=0){a.clock=.85+a.slot*.1;if(bullets.length<180){const p=positions[i];bullets.push({x:p.x,y:p.y-10,vx:0,vy:-390,r:3,color:'#a6ffe7',homing:false,damage:1})}}});
   if(!boss&&(wingSpawn-=dt)<=0){wingSpawn=27;if(!objects.some(o=>!o.dead&&o.type==='wingman'))objects.push({kind:'pickup',type:'wingman',x:Math.max(24,Math.min(w-24,x+(Math.random()-.5)*w*.35)),y:-24,r:18,speed:Math.min(95,speed*.8),angle:0})}
   if(boss||(encounterClock-=dt)>0||objects.some(o=>!o.dead&&(o.variant==='miniboss'||o.variant==='convoy')))return;
   encounterClock=32;const mini=encounterIndex++%2===0,cx=Math.max(32,Math.min(w-32,w*(.25+Math.random()*.5)));
@@ -208,6 +227,7 @@ function readProfile(){
   return blank;
 }
 let profile=readProfile(),runStats=emptyStats(),flushedStats=emptyStats(),runUpgrades={},upgradeOffers=[],selectedUpgrade='',activeShip=ships[0],modalKind='',runRecorded=false;
+let homeNavigation=false;
 flightMode=profile.flightMode;
 const modeScores=(id=flightMode)=>id==='classic'?profile.scores:profile.modeScores[id];
 const modeBest=()=>flightMode==='classic'?best:(modeScores()[0]?.score||0);
@@ -395,6 +415,9 @@ function prepareUpgrades(){
   for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}
   upgradeOffers=candidates.slice(0,3);
   if(lives<maxLives()&&!upgradeOffers.some(u=>u.id==='repair'))upgradeOffers[upgradeOffers.length-1]=upgrades.find(u=>u.id==='repair');
+  // Always offer the squadron upgrade until it reaches rank 3. Keep emergency repairs available.
+  const squad=candidates.find(u=>u.id==='squadron');
+  if(squad&&!upgradeOffers.some(u=>u.id==='squadron')){const i=upgradeOffers.findLastIndex(u=>u.id!=='repair');if(i>=0)upgradeOffers[i]=squad;else upgradeOffers.push(squad)}
   if(!upgradeOffers.length)upgradeOffers=[{id:'reserve',icon:'⬡',name:'Reserve shield',desc:'Begin the next stage with 5s shield protection'}];
   $('upgrade-area').hidden=false;renderUpgradeOffers();
 }
@@ -406,32 +429,60 @@ function applyUpgrade(){
   if(!selectedUpgrade)return;
   if(selectedUpgrade==='repair')lives=Math.min(maxLives(),lives+1);
   else if(selectedUpgrade==='reserve')shieldTime=Math.max(shieldTime,5);
-  else runUpgrades[selectedUpgrade]=(runUpgrades[selectedUpgrade]||0)+1;
+  else if(selectedUpgrade==='squadron'){
+    runUpgrades.squadron=Math.min(3,(runUpgrades.squadron||0)+1);
+    for(const wing of wingmen)wing.ttl=Math.min(wingDuration(),wing.ttl+10);
+    if(wingmen.length<3)reinforce();else notify('SQUADRON REINFORCED · +10s');
+  }else runUpgrades[selectedUpgrade]=(runUpgrades[selectedUpgrade]||0)+1;
   selectedUpgrade='';upgradeOffers=[];$('upgrade-area').hidden=true;$('play').disabled=false;
 }
 function gunInterval(){const reduction=.15*(runUpgrades.rate||0)+(activeShip.rate||0);return (gun?guns[gun].interval:.3)*Math.max(.45,1-reduction)}
 function damageBonus(){return (runUpgrades.damage||0)+(activeShip.damage||0)}
 function steeringFactor(){return 1+.25*(runUpgrades.thrust||0)+(activeShip.steer||0)}
 function showPanel(kind){
-  if((kind==='hangar'||kind==='super'||kind==='mode')&&state!=='ready'&&state!=='over')return;
+  if(state==='docking'||state==='launching')return;
+  if(['hangar','customize','super','mode'].includes(kind)&&state!=='ready'&&state!=='over')return;
+  if(kind==='home'&&state==='intermission')return;
+  if(modalKind==='home'&&kind!=='home')homeNavigation=true;
+  if(kind==='home')homeNavigation=false;
   if(state==='playing')pause();
   modalKind=kind;$('flight-panel').hidden=false;
-  if(kind==='customize')renderCustomize();else if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else if(kind==='mode')renderModes();else if(kind==='restart')renderRestart();else renderRecords();
+  if(kind==='home')renderHome();else if(kind==='settings')renderHomeSettings();else if(kind==='customize')renderCustomize();else if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else if(kind==='mode')renderModes();else if(kind==='restart'||kind==='home-exit')renderRestart();else renderRecords();
+  const close=$('panel-close');close.querySelector('.panel-close-label').textContent=homeNavigation?'Back ':'Close ';close.setAttribute('aria-label',homeNavigation?'Back to Command Center':'Close panel');
   $('flight-panel').querySelector('.flight-dialog').scrollTop=0;
   $('flight-panel').querySelector('.panel-scroll').scrollTop=0;
   $('panel-close').focus({preventScroll:true});
 }
-function closePanel(restoreFocus=true){const previous=modalKind;modalKind='';$('flight-panel').hidden=true;if(restoreFocus!==false)$((previous==='hangar'||previous==='customize')?'hangar':previous==='super'?'super-select':previous==='mode'?'game-mode':previous==='restart'?'restart-run':'records').focus({preventScroll:true})}
+function closePanel(restoreFocus=true){
+  const previous=modalKind;
+  if(restoreFocus!==false&&homeNavigation&&previous!=='home'){showPanel('home');return;}
+  modalKind='';homeNavigation=false;$('flight-panel').hidden=true;
+  if(restoreFocus!==false)$(previous==='restart'?'restart-run':previous==='records'?'records':'home-menu').focus({preventScroll:true});
+}
+function renderHome(){
+  const live=state==='paused',ship=live?activeShip:(ships.find(sh=>sh.id===profile.selected)||ships[0]),cos=cosmeticsFor(ship.id),weapon=superWeapons.find(v=>v.id===profile.superChoice)||superWeapons[0];
+  $('panel-title').textContent='Command Center';
+  $('panel-sub').textContent=live?'Your flight is paused. Resume whenever you are ready, or end this flight to change its loadout.':'Prepare your next flight. Everything is in one place.';
+  const tile=(id,icon,label,detail,locked=false)=>'<button type="button" class="command-tile" data-home="'+id+'" '+(locked?'disabled':'')+'><span class="command-icon" aria-hidden="true">'+icon+'</span><span><strong>'+label+'</strong><small>'+detail+'</small></span><span aria-hidden="true">'+(locked?'🔒':'›')+'</span></button>';
+  $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(ship)+'</div><div><small>ACTIVE FIGHTER</small><strong>'+ship.name+' · MK '+ship.mark+'</strong><span>'+weapon.name+' · '+flightModes[flightMode].name+'</span><span>'+paintOptions[cos.paint][0]+' / '+trailOptions[cos.trail][0]+'</span></div></div><button type="button" class="primary command-launch" data-home="launch">'+(live?'Resume flight':'Launch flight')+' <span>→</span></button><div class="command-grid">'+tile('hangar','✧','Hangar',ships.filter(shipUnlocked).length+' of '+ships.length+' ships unlocked',live)+tile('customize','◈','Customize','Paint · exhaust · aura',live)+tile('super','✷','Superweapon',weapon.name,live)+tile('mode','⚑','Game mode',flightModes[flightMode].name,live)+tile('records','▤','Flight records',modeBest().toLocaleString()+' personal best')+tile('settings','⚙','Settings','Sound · graphics · controls')+'</div>'+(live?'<button class="hangar-link command-end" type="button" data-home="home-exit">END FLIGHT &amp; RETURN TO COMMAND CENTER</button>':'');
+}
+function renderHomeSettings(){
+  $('panel-title').textContent='Flight settings';$('panel-sub').textContent='These preferences are saved on this device.';
+  const toggle=(id,label,value)=>'<button class="command-tile" type="button" data-setting="'+id+'"><span><strong>'+label+'</strong><small>'+value+'</small></span><span>›</span></button>';
+  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','CRT effect',crt?'On':'Off')+toggle('graphics','Graphics',graphicsMode==='low'?'Low':'Auto')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+'</div>';
+}
+
 function renderRestart(){
-  $('panel-title').textContent='Start a new game?';
-  $('panel-sub').textContent='Your current flight will end and its score will be saved to Flight records. A new flight starts at Level 1 with '+maxLives()+' '+(maxLives()===1?'shield':'shields')+'. Unlocked ships, achievements and settings stay saved.';
-  $('panel-content').innerHTML='<div class="restart-actions"><button type="button" class="primary" id="confirm-restart">Start new game <span>→</span></button><button type="button" class="hangar-link" id="cancel-restart">Cancel — keep current flight</button></div>';
+  const leaving=modalKind==='home-exit';
+  $('panel-title').textContent=leaving?'End this flight?':'Start a new game?';
+  $('panel-sub').textContent='Your current flight will end and its score will be saved to Flight records. '+(leaving?'Return to Command Center to prepare your next flight.':'A new flight starts at Level 1 with '+maxLives()+' '+(maxLives()===1?'shield':'shields')+'.')+' Unlocked ships, achievements and settings stay saved.';
+  $('panel-content').innerHTML='<div class="restart-actions"><button type="button" class="primary" id="confirm-restart">'+(leaving?'End flight &amp; return':'Start new game')+' <span>→</span></button><button type="button" class="hangar-link" id="cancel-restart">Cancel — keep current flight</button></div>';
 }
 function requestRestart(){if(!modalKind&&(state==='paused'||state==='intermission'))showPanel('restart')}
-function restartFlight(){if(modalKind!=='restart'||(state!=='paused'&&state!=='intermission'))return;closePanel(false);finishRun();start();unlockAudio();}
+function restartFlight(){if(!['restart','home-exit'].includes(modalKind)||(state!=='paused'&&state!=='intermission'))return;const leaving=modalKind==='home-exit';closePanel(false);if(leaving){end();showPanel('home')}else{finishRun();start();unlockAudio();}}
 
 function renderHangar(){
-  $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Unlock fighters with score milestones or boss victories. Select one for your next run.';
+  $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Unlock fighters with score milestones or boss victories. Select a ship, then tap Customize above the fleet to change its paint, engine trail and energy effect.';
   $('panel-content').innerHTML='<button class="hangar-link custom-open" type="button" id="custom-open">✧ CUSTOMIZE '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+'</button><div class="ship-grid">'+ships.map(sh=>{
     const open=shipUnlocked(sh),sel=sh.id===profile.selected;
     const req=sh.points?sh.points.toLocaleString()+' points':sh.bosses+' bosses defeated';
@@ -487,6 +538,12 @@ $('hangar').addEventListener('click',()=>showPanel('hangar'));$('super-select').
 $('records').addEventListener('click',()=>showPanel('records'));$('game-mode').addEventListener('click',()=>showPanel('mode'));
 $('panel-close').addEventListener('click',closePanel);
 $('restart-run').addEventListener('click',requestRestart);
+$('home-menu').addEventListener('click',()=>showPanel('home'));
+$('panel-content').addEventListener('click',e=>{
+  const choice=e.target.closest('[data-home]');
+  if(choice&&modalKind==='home'&&!choice.disabled){const dest=choice.dataset.home;if(dest==='launch'){closePanel(false);$('play').click()}else showPanel(dest);return;}
+  const setting=e.target.closest('[data-setting]');if(setting&&modalKind==='settings'&&['sound','crt','graphics','fire-side'].includes(setting.dataset.setting)){$(setting.dataset.setting).click();renderHomeSettings();}
+});
 $('panel-content').addEventListener('click',e=>{if(e.target.closest('#confirm-restart'))restartFlight();else if(e.target.closest('#cancel-restart'))closePanel()});
 $('flight-panel').addEventListener('click',e=>{if(e.target===$('flight-panel'))closePanel()});
 $('panel-content').addEventListener('click',e=>{const button=e.target.closest('[data-ship]');if(button)selectShip(button.dataset.ship);const weapon=e.target.closest('[data-super]');if(weapon)selectSuper(weapon.dataset.super);const challenge=e.target.closest('[data-challenge]');if(challenge)selectMode(challenge.dataset.challenge);if(e.target.closest('#custom-open'))showPanel('customize');if(e.target.closest('#custom-back'))showPanel('hangar');const custom=e.target.closest('[data-cosmetic]');if(custom)selectCosmetic(custom.dataset.cosmetic,custom.dataset.style)});
@@ -605,9 +662,49 @@ const theme=()=>themes[(level-1)%themes.length];
 function applyTheme(){const t=theme();document.body.style.setProperty('--space-top',t.top);document.body.style.setProperty('--space-bottom',t.bottom);document.body.style.setProperty('--accent',t.accent);document.body.style.setProperty('--sector-art','url(sectors/'+t.art+'.webp)');$('theme-name').textContent=t.name;hudText('sector-hazard',t.hazard.toUpperCase());sceneDirty=true}
 function atomic(){enemyShots=[];if(boss)bossDamage(Math.max(1,Math.floor(boss.maxHp*.2)));let rocks=0,starsCaught=0;for(const o of objects){if(o.dead)continue;if(o.kind==='rock'){o.dead=true;rocks++}else if(o.kind==='star'){o.dead=true;starsCaught++}else if(o.kind==='invader'){o.dead=true;award('invaders');encounterReward(o);if(o.variant==='elite')addBonusPoints(120)}}award('rocks',rocks);award('stars',starsCaught);atomicReady=false;atomicPull=6;magnetTime=Math.max(magnetTime,6);blastTime=1;nextAtomicScore=nextAtomicMilestone();burst(x,shipY(),'#ffe87b',32);sfx('atomic');notify('ATOMIC! '+rocks+' ROCKS · '+starsCaught+' STARS')}
 function checkAtomic(){if(!atomicReady&&score>=nextAtomicScore){atomicReady=true;nextAtomicScore=nextAtomicMilestone();notify('ATOMIC UNLOCKED · CATCH A')}if(atomicReady&&!objects.some(o=>!o.dead&&o.kind==='pickup'&&o.type==='atomic'))objects.push({kind:'pickup',type:'atomic',x:Math.max(24,Math.min(w-24,x)),y:-24,r:20,speed:100,angle:0})}
-function finishLevel(){resetCombo();score+=100;runStats.clears++;checkpoint();resetEvents();closeSectorBanner();state='intermission';keys={};dragging=false;activePointer=null;document.body.classList.toggle('intermission',true);$('pause').disabled=true;$('toast').textContent='';toastTime=0;const nextTheme=themes[level%themes.length];overlay('Level '+level+'<br><em>cleared.</em>',(bossDefeated?(boss?.type.name||'Boss')+' defeated · +1,000 bonus\n':'')+Math.floor(score-stageTotalStart).toLocaleString()+' points earned this level · +100 clear bonus included\n'+Math.floor(score).toLocaleString()+' total · '+lives+' shields remaining\nNext: '+nextTheme.name+' · '+nextTheme.hazard,'Start level '+(level+1),'STAGE COMPLETE · CHOOSE AN UPGRADE');prepareUpgrades();audioGate();sfx('level');hud()}
+// Between-sector cinematics use the existing canvas and frame clock. Gameplay is frozen.
+let dockElapsed=0,dockOrigin=.5,dockDuration=1.65;
+function finishLevel(){
+  if(state!=='playing')return;
+  resetCombo();score+=100;runStats.clears++;checkpoint();resetEvents();closeSectorBanner();
+  keys={};dragging=false;activePointer=null;lastTouchClientX=null;lastMouseClientX=null;
+  document.body.classList.toggle('intermission',true);$('pause').disabled=true;$('toast').textContent='';toastTime=0;
+  dockOrigin=Math.max(0,Math.min(1,x/w));
+  $('overlay').style.display='none';
+  if(reducedMotion){openUpgradeBay();return;}
+  startDockTransition('docking');hud();
+}
+function startDockTransition(kind){
+  state=kind;dockElapsed=0;dockDuration=kind==='docking'?1.65:1.15;
+  $('overlay').style.display='none';$('dock-transition').hidden=false;
+  $('dock-phase').textContent=kind==='docking'?'SECTOR '+level+' CLEARED · AUTO DOCK':'CLEAR FOR LAUNCH · SECTOR '+(level+1);
+  $('dock-caption').textContent=kind==='docking'?'Carrier approach · landing lights active':'Bay doors open · engines online';
+  $('dock-skip').textContent=kind==='docking'?'Skip docking →':'Skip launch →';
+  $('records').disabled=true;sceneDirty=true;audioGate();sfx(kind==='docking'?'dock':'launch');
+}
+function openUpgradeBay(){
+  state='intermission';$('dock-transition').hidden=true;$('records').disabled=false;
+  document.body.classList.toggle('intermission',true);
+  const nextTheme=themes[level%themes.length];
+  overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?'Boss defeated · ':'')+'Sector '+level+' cleared · '+Math.floor(score-stageTotalStart).toLocaleString()+' points earned\nNext: '+nextTheme.name+' · '+nextTheme.hazard,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
+  $('dock-status').innerHTML='<div class="dock-ship">'+shipArt(activeShip)+'</div><div><strong>'+activeShip.name+' · MK '+activeShip.mark+'</strong><small>Evolution '+['I','II','III','IV'][shipTier]+' · '+lives+'/'+maxLives()+' shields · Wingmen '+wingmen.length+'/3</small><small>'+superChoice.name+' · '+Math.floor(superCharge)+'% charged · '+flightModes[flightMode].name+'</small></div>';
+  $('dock-status').hidden=false;prepareUpgrades();audioGate();sfx('level');sceneDirty=true;hud();
+}
+function beginLaunch(){
+  if(state!=='intermission'||!selectedUpgrade||modalKind)return;
+  if(reducedMotion){nextLevel();return;}
+  $('dock-status').hidden=true;startDockTransition('launching');
+}
+function finishDockTransition(){
+  if(state!=='docking'&&state!=='launching')return;
+  const phase=state;$('dock-transition').hidden=true;$('records').disabled=false;
+  if(phase==='docking')openUpgradeBay();else{nextLevel();}
+}
+function tickDock(dt){if(state==='docking'||state==='launching'){dockElapsed+=dt;if(dockElapsed>=dockDuration)finishDockTransition();}}
+$('dock-skip').addEventListener('click',finishDockTransition);
+
 function advanceSurvival(){runStats.clears++;score+=100;checkpoint();const choices=upgrades.filter(u=>u.id!=='repair'&&(runUpgrades[u.id]||0)<u.cap);if(lives<maxLives()&&level%3===0)selectedUpgrade='repair';else selectedUpgrade=choices.length?choices[(level-1)%choices.length].id:'reserve';const name=upgrades.find(u=>u.id===selectedUpgrade)?.name||'Reserve shield';const steering={x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX};nextLevel();({x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX}=steering);notify('WAVE '+level+' · '+name.toUpperCase());}
-function nextLevel(){vortexFlash=0;$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;encounterClock=Math.min(encounterClock,18);stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
+function nextLevel(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;vortexFlash=0;$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;encounterClock=Math.min(encounterClock,18);stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
 function notify(text){$('toast').textContent=text;toastTime=1.6}
 function collect(type){
   if(type==='atomic'){atomic();return}sfx('pickup');
@@ -703,9 +800,9 @@ function hud(){
   hudText('ship-status',activeShip.name.toUpperCase()+' · EVOLUTION '+['I','II','III','IV'][shipTier]+(shipTier?' · '+tierNames[shipTier]:'')+(tierGoal?' · GUNS '+gunPickups+'/'+tierGoal:' · FULLY EVOLVED')+(Object.keys(runUpgrades).length?' · '+Object.values(runUpgrades).reduce((a,b)=>a+b,0)+' UPGRADES':''));
   if($('boss-panel').hidden!==!bossAlive)$('boss-panel').hidden=!bossAlive;
   if(boss){const hp=boss.hp/boss.maxHp*100;hudText('boss-name',boss.type.name+' · PHASE '+boss.phase+'/3');hudWidth('boss-health',hp+'%');hudAttr('boss-meter','aria-valuenow',String(Math.round(hp)));hudText('boss-health-text',boss.hp+' / '+boss.maxHp);hudText('boss-warning',boss.warning?'LOCK ON · MOVE AWAY FROM GOLD LINE(S)':(boss.phase===3?'CORE OVERLOAD · KEEP MOVING':boss.phase===2?'TARGET SIDE WEAPONS OR CORE':boss.type.hint)+' · AUTO-FIRE')}
-  const earned=levelEarned(),goal=levelTarget(),progress=Math.min(earned/goal,1),nearEnd=!boss&&progress>=.9-1e-10&&state!=='intermission'&&state!=='over';
+  const earned=levelEarned(),goal=levelTarget(),progress=Math.min(earned/goal,1),nearEnd=!boss&&progress>=.9-1e-10&&!['intermission','docking','launching','over'].includes(state);
   document.body.classList.toggle('near-finish',nearEnd);
-  hudText('finish-cue',bossAlive?'BOSS FIGHT':nearEnd?'ALMOST THERE!':state==='intermission'?'COMPLETE!':'');
+  hudText('finish-cue',bossAlive?'BOSS FIGHT':nearEnd?'ALMOST THERE!':['intermission','docking','launching'].includes(state)?'COMPLETE!':'');
   hudAttr('level-meter','aria-valuenow',String(Math.floor(progress*100)));
   hudAttr('level-meter','aria-valuetext',Math.floor(earned)+' of '+goal+(flightMode==='survival'?' seconds in wave':' base level points (bonus score excluded)')+(nearEnd?', almost there':''));
   hudText('atomic-status',atomicPull>0?'ATOMIC MAGNET '+Math.ceil(atomicPull)+'s':atomicReady?'ATOMIC READY · CATCH A':'ATOMIC AT '+nextAtomicScore.toLocaleString()+' PTS');
@@ -717,12 +814,12 @@ function hud(){
   hudText('power-status',inBonus()?'WORMHOLE BONUS · +100 PER STAR · COMBAT FROZEN':active.join(' · ')||(bossAlive?'AUTO-FIRE ON · STEER UNDER BOSS TO HIT':theme().hazard+' · Catch a gun to auto-fire'));
   hudText('score',Math.floor(score).toLocaleString());hudText('lives',Array.from({length:maxLives()},(_,i)=>i<lives?'◆':'◇').join(' '));hudAttr('lives','aria-label',lives+' shields');
 }
-function start(){$('restart-run').hidden=true;resetEvolution();boss=null;bossDefeated=false;enemyShots=[];gunPickups=0;shipTier=0;nextAtomicScore=ATOMIC_INTERVAL;atomicReady=false;atomicPull=blastTime=stageStartScore=stageTotalStart=0;document.body.classList.toggle('intermission',false);level=1;applyTheme();gun='';gunTime=fireTime=shieldTime=slowTime=magnetTime=0;pickupSpawn=1;pickupIndex=0;bullets=[];keys={};dragging=false;activePointer=null;toastTime=0;score=0;lives=maxLives();$('best').textContent=modeBest().toLocaleString();time=0;spawn=.8;starSpawn=.4;objects=[];particles=[];invuln=0;lastMouseClientX=null;x=target=w/2;state='playing';$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');$('toast').textContent='';openSector();audioGate();hud()}
-function overlay(title,message,button,tag){$('restart-run').hidden=state!=='paused'&&state!=='intermission';$('hangar').hidden=state!=='over'&&state!=='ready';$('super-select').hidden=$('hangar').hidden;$('game-mode').hidden=$('hangar').hidden;$('upgrade-area').hidden=true;$('play').disabled=false;$('title').innerHTML=title;$('message').textContent=message;$('play').innerHTML=button+' <span>→</span>';$('eyebrow').textContent=tag;$('overlay').style.display='flex'}
+function start(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;$('restart-run').hidden=true;resetEvolution();boss=null;bossDefeated=false;enemyShots=[];gunPickups=0;shipTier=0;nextAtomicScore=ATOMIC_INTERVAL;atomicReady=false;atomicPull=blastTime=stageStartScore=stageTotalStart=0;document.body.classList.toggle('intermission',false);level=1;applyTheme();gun='';gunTime=fireTime=shieldTime=slowTime=magnetTime=0;pickupSpawn=1;pickupIndex=0;bullets=[];keys={};dragging=false;activePointer=null;toastTime=0;score=0;lives=maxLives();$('best').textContent=modeBest().toLocaleString();time=0;spawn=.8;starSpawn=.4;objects=[];particles=[];invuln=0;lastMouseClientX=null;x=target=w/2;state='playing';$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');$('toast').textContent='';openSector();audioGate();hud()}
+function overlay(title,message,button,tag){$('dock-status').hidden=true;$('restart-run').hidden=state!=='paused'&&state!=='intermission';$('home-menu').hidden=!['ready','over','paused'].includes(state);$('hangar').hidden=true;$('super-select').hidden=true;$('game-mode').hidden=true;$('upgrade-area').hidden=true;$('play').disabled=false;$('title').innerHTML=title;$('message').textContent=message;$('play').innerHTML=button+' <span>→</span>';$('eyebrow').textContent=tag;$('overlay').style.display='flex'}
 function pause(){if(state==='playing'){closeSectorBanner();state='paused';hudSuper();audioGate();keys={};dragging=false;activePointer=null;lastMouseClientX=null;overlay('Take a<br><em>breather.</em>','Your flight is right where you left it.','Keep flying','FLIGHT PAUSED');$('pause').textContent='▶';$('pause').setAttribute('aria-label','Resume game')}else if(state==='paused'){state='playing';hudSuper();audioGate();$('overlay').style.display='none';$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game')}}
 function finishRun(){score=Math.floor(score);const record=score>modeBest();recordRun();if(record&&flightMode==='classic'){best=score;try{localStorage.setItem('neon-drift-best',String(best))}catch{}}$('best').textContent=modeBest().toLocaleString();return record}
-function end(){closeSectorBanner();state='over';sfx('over');const record=finishRun();overlay('Nice<br><em>flight.</em>',score.toLocaleString()+' points · Level '+level+' · '+runStats.bosses+' bosses. '+(record?'A new personal best!':'Your next best run is one tap away.'),'Play again',record?'NEW PERSONAL BEST':'FLIGHT COMPLETE');$('pause').disabled=true;hud()}
-$('play').addEventListener('click',()=>{if(modalKind||state==='intermission'&&!selectedUpgrade)return;state==='intermission'?nextLevel():state==='paused'?pause():start();const needsWarp=sectorWarp>0&&(!audioCtx||audioCtx.state!=='running');unlockAudio();if(needsWarp)sfx('warp')});$('pause').addEventListener('click',()=>{pause();if(state==='playing')unlockAudio()});
+function end(){closeSectorBanner();$('toast').textContent='';toastTime=0;state='over';sfx('over');const record=finishRun();overlay('Nice<br><em>flight.</em>',score.toLocaleString()+' points · Level '+level+' · '+runStats.bosses+' bosses. '+(record?'A new personal best!':'Your next best run is one tap away.'),'Play again',record?'NEW PERSONAL BEST':'FLIGHT COMPLETE');$('pause').disabled=true;hud()}
+$('play').addEventListener('click',()=>{if(modalKind||state==='docking'||state==='launching'||state==='intermission'&&!selectedUpgrade)return;state==='intermission'?beginLaunch():state==='paused'?pause():start();const needsWarp=sectorWarp>0&&(!audioCtx||audioCtx.state!=='running');unlockAudio();if(needsWarp)sfx('warp')});$('pause').addEventListener('click',()=>{pause();if(state==='playing')unlockAudio()});
 // Pointer events touch only a number: no forced style calculation or layout read.
 function mouseTarget(clientX){return Math.max(18,Math.min(w-18,clientX-canvasLeft))}
 function steer(e){if(Number.isFinite(e.clientX)){lastMouseClientX=e.clientX;target=mouseTarget(e.clientX)}}
@@ -747,7 +844,7 @@ controls.addEventListener('pointermove',e=>{if(mode==='iphone'||state!=='playing
 function releasePointer(e){if(e.pointerId===activePointer){activePointer=null;dragging=false;lastTouchClientX=null}}
 controls.addEventListener('pointerup',releasePointer);controls.addEventListener('pointercancel',releasePointer);controls.addEventListener('lostpointercapture',releasePointer);
 window.addEventListener('pointerup',releasePointer,{capture:true,passive:true});window.addEventListener('pointercancel',releasePointer,{capture:true,passive:true});
-window.addEventListener('keydown',e=>{if(modalKind){if(e.key==='Escape'){e.preventDefault();closePanel()}else if(e.key==='Tab'){const buttons=[...$('flight-panel').querySelectorAll('button:not(:disabled)')];if(buttons.length){const i=buttons.indexOf(document.activeElement);if(i===-1||(!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus()}}}return}if(e.key===' '&&state==='playing'){e.preventDefault();if(!e.repeat)activateSuper();return}if(e.key===' '&&e.target?.closest?.('button'))return;if(['ArrowLeft','ArrowRight',' ','Escape'].includes(e.key)){e.preventDefault();if((e.key===' '||e.key==='Escape')&&!e.repeat)pause();keys[e.key]=true}});window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('blur',()=>{if(state==='playing')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();audioGate()});
+window.addEventListener('keydown',e=>{if(modalKind){if(e.key==='Escape'){e.preventDefault();closePanel()}else if(e.key==='Tab'){const buttons=[...$('flight-panel').querySelectorAll('button:not(:disabled)')];if(buttons.length){const i=buttons.indexOf(document.activeElement);if(i===-1||(!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus()}}}return}if((state==='docking'||state==='launching')&&e.key==='Escape'){e.preventDefault();finishDockTransition();return}if(e.key===' '&&state==='playing'){e.preventDefault();if(!e.repeat)activateSuper();return}if(e.key===' '&&e.target?.closest?.('button'))return;if(['ArrowLeft','ArrowRight',' ','Escape'].includes(e.key)){e.preventDefault();if((e.key===' '||e.key==='Escape')&&!e.repeat)pause();keys[e.key]=true}});window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('blur',()=>{if(state==='playing')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();audioGate()});
 function burst(px,py,color,n){if(reducedMotion)n=Math.min(n,5);else if(graphicsMode==='low'||qualityStep===2)n=Math.min(n,8);n=Math.min(n,Math.max(0,512-particles.length));for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=40+Math.random()*120;particles.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6,color})}}
 function update(dt){
 if(state!=='playing')return;if(inBonus()){tickWormhole(dt);return}
@@ -885,6 +982,39 @@ if(state!=='ready'){ctx.save();ctx.translate(x,shipY());drawCosmeticAura();drawE
   if(gun==='drone'){ctx.fillStyle='#c4ffa0';for(const offset of [-34,34]){ctx.fillRect(offset-6,-4,12,8);ctx.fillRect(offset-2,-8,4,16);ctx.fillStyle='#82d4c1';ctx.fillRect(offset-2,5,4,6);ctx.fillStyle='#c4ffa0'}}
   ctx.restore();}
 if(toastTime>0&&state==='playing'){toastTime-=dt;if(toastTime<=0)$('toast').textContent=''} }
+function drawDockScene(){
+  const p=state==='intermission'?1:Math.max(0,Math.min(1,dockElapsed/dockDuration));
+  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+  const launching=state==='launching',bayY=h*.40,center=w*.5;
+  const bw=Math.min(w*.82,560,Math.max(130,h*1.2)),bh=Math.min(h*.48,bw*.58);
+  const left=center-bw/2,top=bayY-bh/2;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#080e20';ctx.fillRect(0,0,w,h);
+  for(const st of lowStars){ctx.fillStyle='#8fa9c9';ctx.globalAlpha=.2+st.v*.4;ctx.fillRect(st.x*w,st.y*h,st.s,st.s)}ctx.globalAlpha=1;
+  // Carrier silhouette, armored hull, runway and illuminated bay.
+  ctx.fillStyle='#1a2b43';ctx.strokeStyle='#54718a';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(left-bw*.12,top+bh*.18);ctx.lineTo(left+bw*.13,top-bh*.22);ctx.lineTo(left+bw*.87,top-bh*.22);ctx.lineTo(left+bw*1.12,top+bh*.18);ctx.lineTo(left+bw*1.12,top+bh*.82);ctx.lineTo(left+bw*.83,top+bh*1.17);ctx.lineTo(left+bw*.17,top+bh*1.17);ctx.lineTo(left-bw*.12,top+bh*.82);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#101b2d';ctx.fillRect(left,top,bw,bh);ctx.strokeStyle='#83c7c4';ctx.strokeRect(left,top,bw,bh);
+  const lane=bw*.25;ctx.fillStyle='#21374c';ctx.fillRect(center-lane,top,lane*2,bh);
+  ctx.strokeStyle='#587b8c';ctx.strokeRect(center-lane,top,lane*2,bh);
+  ctx.fillStyle='#7299a6';for(let i=0;i<5;i++){const ly=top+bh*(i+.55)/5;ctx.fillRect(center-1,ly,2,Math.max(2,bh*.055))}
+  for(const sign of [-1,1]){for(let i=0;i<5;i++){const ly=top+bh*(i+.45)/5;ctx.fillStyle=(state==='intermission'||(i+Math.floor(p*12))%3!==0)?'#a2f7e3':'#365d65';ctx.fillRect(center+sign*lane-2,ly,4,Math.max(3,bh*.045))}ctx.fillStyle='#ffcb80';ctx.fillRect(center+sign*bw*.39-3,top+bh*.14,6,6);ctx.fillRect(center+sign*bw*.39-3,top+bh*.78,6,6)}
+  // Doors slide open while arriving / departing, shut after landing.
+  const open=launching?smooth(p/.24):Math.min(smooth(p/.22),1-smooth((p-.82)/.18));
+  const doorY=top+bh*(launching?.03:.82);
+  ctx.fillStyle='#32465b';ctx.fillRect(center-lane,doorY,lane*(1-open),bh*.15);ctx.fillRect(center+lane*open,doorY,lane*(1-open),bh*.15);
+  ctx.strokeStyle='#eac98c';ctx.strokeRect(center-lane,doorY,lane*(1-open),bh*.15);ctx.strokeRect(center+lane*open,doorY,lane*(1-open),bh*.15);
+  const approach=smooth(p/.86),departure=smooth((p-.16)/.84);
+  const px=launching?center:w*dockOrigin+(center-w*dockOrigin)*approach;
+  const py=launching?bayY+(-h*.12-bayY)*departure:shipY()+(bayY-shipY())*approach;
+  const scale=launching?1+.18*departure:1-.18*approach;
+  const color=flightCosmetics.paint==='stock'?activeShip.color:paintOptions[flightCosmetics.paint][1];
+  ctx.save();ctx.translate(px,py);ctx.scale(scale,scale);
+  const thrust=launching?Math.min(1,p*4):1-smooth((p-.65)/.25);
+  if(thrust>.02&&flightCosmetics.trail!=='none'){ctx.globalAlpha=.75*thrust;ctx.fillStyle=trailOptions[flightCosmetics.trail][1]||'#91f2e5';ctx.beginPath();ctx.moveTo(-5,13);ctx.lineTo(0,17+26*thrust);ctx.lineTo(5,13);ctx.fill();ctx.globalAlpha=1;}
+  drawSprite('dock-hull:'+activeShip.id+':'+color,88,0,0,c=>paintHull(c,shipPixels[activeShip.id],color,color));ctx.restore();
+  // The escort ships use their permanent slots throughout the sequence.
+  const gap=Math.min(bw*.23,42);for(const wing of wingmen){const dx=wing.slot===0?-gap:wing.slot===1?gap:0,dy=wing.slot===2?-36:15;ctx.save();ctx.translate(Math.max(12,Math.min(w-12,px+dx)),py+dy);ctx.scale(.48,.48);drawSprite('wingman-hull',88,0,0,c=>paintHull(c,shipPixels.interceptor,'#a6ffe7','#a6ffe7'));ctx.restore()}
+}
 function frame(now){
   const elapsed=last?Math.max(0,(now-last)/1000):0;last=now;
   // Substep simulation during modest stalls; cap catch-up at 100ms to avoid teleporting hazards.
@@ -894,19 +1024,21 @@ function frame(now){
       if(lastDrawnState==='playing')trackPerformance(elapsed);
       if(dt>0){const steps=Math.ceil(dt/.025),step=dt/steps;for(let i=0;i<steps&&state==='playing';i++)update(step)}
     }else if(lastDrawnState==='playing')resetPerfWindow();
-    if(state==='playing'||sceneDirty||lastDrawnState!==state||(state==='over'&&particles.length)){draw(dt);sceneDirty=false;lastDrawnState=state}
+    if(state==='docking'||state==='launching')tickDock(dt);
+    if(state==='docking'||state==='launching'||(state==='intermission'&&(sceneDirty||lastDrawnState!==state))){drawDockScene();sceneDirty=false;lastDrawnState=state}
+    else if(state==='playing'||sceneDirty||lastDrawnState!==state||(state==='over'&&particles.length)){draw(dt);sceneDirty=false;lastDrawnState=state}
   }
   requestAnimationFrame(frame)
 }updateUnlocks();$('ship-status').textContent=(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+' · COLLECT 2 GUNS TO EVOLVE';setMode(defaultMode());applyTheme();resize();graphicsUI();hudSuper();updateModeMenu();requestAnimationFrame(frame);
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.2.4 · FLEET COMMAND';
+if(versionLabel)versionLabel.textContent='V2.2.7 · DOCKING BAY';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.2.4';
+const APP_VERSION='2.2.7';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
