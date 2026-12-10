@@ -675,3 +675,23 @@ body.mode-iphone #crt{font-size:9px;min-width:34px;padding-left:3px;padding-righ
 
 /* 2.3.1 — Visible, deliberate carrier transitions; no arena sizing changes. */
 .dock-track{height:4px;border-radius:4px;background:#34465a;margin-top:7px;overflow:hidden}.dock-track i{display:block;height:100%;width:0;background:#a4f5e7;border-radius:4px}#dock-skip:disabled{opacity:.55;pointer-events:none}
+
+/* 2.3.2 — fleet unlock dashboard; scoped to Hangar and preflight ship step. */
+.fleet-summary{background:#14243a;border:1px solid #435c75;border-radius:10px;padding:12px;margin:0 0 12px;min-width:0;color:#e6f0ff;text-align:left}
+.fleet-summary-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;font:700 12px ui-monospace,monospace;color:#b9fff3;margin-bottom:7px}
+.fleet-summary-head span{color:#ffe4a2;font-size:13px}
+.fleet-meter{display:block;width:100%;height:6px;background:#34445e;border-radius:6px;overflow:hidden}
+.fleet-meter i{display:block;height:100%;background:#99f2e6;border-radius:6px}
+.fleet-summary>.fleet-meter{height:8px;margin-bottom:12px}
+.fleet-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fleet-stat{background:#101b30;border:1px solid #34465f;border-radius:7px;padding:9px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.fleet-stat>small{font-size:10px;font-weight:700;color:#b9cbe2;line-height:1.3}
+.fleet-stat>strong{font:800 clamp(18px,5vw,24px) ui-monospace,monospace;color:#99f2e6;overflow-wrap:anywhere}
+.fleet-next{font-size:12px;color:#e6f0ff;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.fleet-requirement{display:grid;gap:5px;width:100%;min-width:0;text-align:left;color:#ffe4a2}
+.fleet-numbers{font:700 12px ui-monospace,monospace;line-height:1.35;overflow-wrap:anywhere}
+.fleet-requirement small{font:400 12px system-ui,sans-serif;color:#c7d7e9;line-height:1.3;overflow-wrap:anywhere}
+.fleet-requirement .fleet-meter i{background:#e8bd6d}
+.fleet-explain{display:block;margin-top:10px;color:#bdcce2;font-size:11px;line-height:1.4}
+.ship-choice:disabled .fleet-requirement{opacity:1}
+@media(max-width:360px){.fleet-summary{padding:8px}.fleet-stat{padding:7px}.fleet-stat-grid{gap:5px}.fleet-numbers{font-size:11px}.fleet-summary-head{font-size:11px}}

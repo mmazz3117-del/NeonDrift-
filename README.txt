@@ -1,3 +1,7 @@
+NEON DRIFT 2.3.2 — FLEET PROGRESS
+
+Hangar and Preflight ship selection now show ships unlocked, highest single-flight score across modes/difficulties, lifetime boss victories, next unlock milestones and current/required progress for locked ships. No currency or changes to existing unlock rules or saved data. Upload all 11 files to the same GitHub Pages root; retain existing sector art.
+
 NEON DRIFT 2.3.1 — CARRIER APPROACH
 
 Docking and departure animations default to On, including with system Reduce Motion (restrained motion). Toggle in Command Center > Settings > Docking animations. Approach now lasts 3.2 seconds and launch 2.6 seconds; the skip action is enabled after 0.65 seconds. Combat and run timers stay frozen through the entire transition and upgrade bay. Survival remains continuous. Upload all 11 files to the same GitHub Pages root, retaining any existing sector artwork and local saves.

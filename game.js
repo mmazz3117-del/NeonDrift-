@@ -507,12 +507,32 @@ function renderRestart(){
 function requestRestart(){if(!modalKind&&(state==='paused'||state==='intermission'))showPanel('restart')}
 function restartFlight(){if(!['restart','home-exit'].includes(modalKind)||(state!=='paused'&&state!=='intermission'))return;const leaving=modalKind==='home-exit';closePanel(false);end();document.body.classList.toggle('intermission',false);if(leaving){showPanel('home')}else{beginSetup(false);}}
 
+// 2.3.2: show the exact milestones used by the unlock gate.
+function fleetProgress(){
+  const peak=Math.max(0,Math.floor(Math.max(best,profile.peak,score))),bosses=Math.max(0,totalStat('bosses'));
+  return {peak,bosses,unlocked:ships.filter(shipUnlocked).length,
+    nextScore:ships.filter(sh=>sh.points>peak).sort((a,b)=>a.points-b.points)[0],
+    nextBoss:ships.filter(sh=>sh.bosses>bosses).sort((a,b)=>a.bosses-b.bosses)[0]};
+}
+function fleetMeter(current,target){
+  const pct=target>0?Math.max(0,Math.min(100,100*current/target)):100;
+  return '<span class="fleet-meter" aria-hidden="true"><i style="width:'+pct.toFixed(2)+'%"></i></span>';
+}
+function fleetRequirement(current,target,unit){
+  const left=Math.max(0,target-current),remainingUnit=left===1?(unit==='boss wins'?'boss win':'point'):unit;
+  return '<span class="fleet-requirement"><span class="fleet-numbers">'+current.toLocaleString()+' / '+target.toLocaleString()+' '+unit+'</span>'+fleetMeter(current,target)+'<small>'+(left?left.toLocaleString()+' more '+remainingUnit:'Requirement met ✓')+'</small></span>';
+}
+function fleetSummary(p){
+  const milestone=(label,current,next,key,unit)=>'<div class="fleet-stat"><small>'+label+'</small><strong>'+current.toLocaleString()+'</strong>'+(next?'<span class="fleet-next">Next: '+next.name+'</span>'+fleetRequirement(current,next[key],unit):'<span class="fleet-next">All '+(key==='points'?'score':'boss')+' ships unlocked ✓</span>')+'</div>';
+  return '<section class="fleet-summary" aria-label="Fleet unlock progress"><div class="fleet-summary-head"><strong>FLEET PROGRESS</strong><span>'+p.unlocked+' / '+ships.length+' unlocked</span></div>'+fleetMeter(p.unlocked,ships.length)+'<div class="fleet-stat-grid">'+milestone('BEST SCORE · ALL MODES',p.peak,p.nextScore,'points','points')+milestone('LIFETIME BOSS WINS',p.bosses,p.nextBoss,'bosses','boss wins')+'</div><small class="fleet-explain">Unlocks are automatic. Score milestones use your highest single-flight score; boss wins accumulate across flights.</small></section>';
+}
 function renderHangar(){
-  $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Unlock fighters with score milestones or boss victories. Select a ship, then tap Customize above the fleet to change its paint, armor, cockpit lighting, engine trail and energy effect.';
-  $('panel-content').innerHTML='<button class="hangar-link custom-open" type="button" id="custom-open">✧ CUSTOMIZE '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+'</button><div class="ship-grid">'+ships.map(sh=>{
+  const p=fleetProgress();
+  $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Select an unlocked fighter or check the progress toward your next ship. Customize its appearance whenever you like.';
+  $('panel-content').innerHTML=fleetSummary(p)+'<button class="hangar-link custom-open" type="button" id="custom-open">✧ CUSTOMIZE '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+'</button><div class="ship-grid">'+ships.map(sh=>{
     const open=shipUnlocked(sh),sel=sh.id===profile.selected;
-    const req=sh.points?sh.points.toLocaleString()+' points':sh.bosses+' bosses defeated';
-    return '<button type="button" class="ship-choice'+(sel?' selected':'')+'" data-ship="'+sh.id+'" '+(!open?'disabled':'')+' aria-pressed="'+sel+'">'+shipArt(sh)+'<span class="ship-title">'+sh.name+' <small>MK '+sh.mark+'</small></span><span class="ship-desc">'+sh.desc+'</span><span class="ship-unlock">'+(open?(sel?'✓ SELECTED':'SELECT'):'🔒 '+req)+'</span></button>'
+    const req=sh.points?fleetRequirement(p.peak,sh.points,'points'):sh.bosses?fleetRequirement(p.bosses,sh.bosses,'boss wins'):'';
+    return '<button type="button" class="ship-choice'+(sel?' selected':'')+'" data-ship="'+sh.id+'" '+(!open?'disabled':'')+' aria-pressed="'+sel+'">'+shipArt(sh)+'<span class="ship-title">'+sh.name+' <small>MK '+sh.mark+'</small></span><span class="ship-desc">'+sh.desc+'</span><span class="ship-unlock">'+(open?(sel?'✓ SELECTED':'✓ UNLOCKED · SELECT'):'🔒 LOCKED')+'</span>'+(!open?req:'')+'</button>'
   }).join('')+'</div>';
 }
 function renderCustomize(){
@@ -1122,12 +1142,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.3.1 · CARRIER APPROACH';
+if(versionLabel)versionLabel.textContent='V2.3.2 · FLEET PROGRESS';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.3.1';
+const APP_VERSION='2.3.2';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
