@@ -1,3 +1,16 @@
+NEON DRIFT 2.3.4 — LEGENDS FLEET
+
+Seven original, fan-inspired fighters in a separate Hangar and Preflight section. Not official franchise designs. New ships use existing best-score and lifetime-boss unlock rules; all old ships and saved cosmetics are retained. Factory paint and panels show unique two-tone markings during play and docking. Custom paint and armor override those markings.
+Star Rebel · MK XV — 12,000 points. Four-wing attack craft. 15% faster firing.
+Ion Fang · MK XVI — 28,000 points. Twin ion panels. 35% faster steering and 10% faster firing.
+Star Voyager · MK XVII — 50,000 points. Saucer and twin warp nacelles. Weapons last 3s longer; +15% super charge.
+Night Vigil · MK XVIII — 90,000 points. Bat-wing stealth fighter. 40% faster steering.
+Solar Guardian · MK XIX — 150,000 points. Solar-powered defender. +1 boss damage; 20% faster super charge.
+Web Weaver · MK XX — 220,000 points. Agile web-wing fighter. 30% faster steering; 20% faster firing.
+Gamma Force · MK XXI — 20 boss wins. Heavy gamma armor. Shields last 6s longer; +2 boss damage.
+
+Upload all 11 files to the same GitHub Pages root, retaining existing sector artwork.
+
 NEON DRIFT 2.3.3 — ALIEN FRONTS
 
 Hangar and Preflight ship selection now show ships unlocked, highest single-flight score across modes/difficulties, lifetime boss victories, next unlock milestones and current/required progress for locked ships. No currency or changes to existing unlock rules or saved data. Upload all 11 files to the same GitHub Pages root; retain existing sector art.

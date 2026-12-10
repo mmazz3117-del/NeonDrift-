@@ -125,7 +125,14 @@ const ships=[
   {id:'spectre',name:'Spectre',color:'#88ffe9',mark:'XI',points:140000,bosses:0,desc:'45% faster steering and 20% quicker firing.',steer:.45,rate:.20},
   {id:'aurora',name:'Aurora',color:'#f6b4ff',mark:'XII',points:180000,bosses:0,desc:'25% faster superweapon charging; weapons last 2s longer.',charge:.25,duration:2},
   {id:'sentinel',name:'Sentinel',color:'#ffce86',mark:'XIII',points:0,bosses:15,desc:'Shields last 6s longer and +2 boss damage.',shield:6,damage:2},
-  {id:'hyperion',name:'Hyperion',color:'#b3caff',mark:'XIV',points:250000,bosses:0,desc:'25% quicker firing and +2 boss damage.',rate:.25,damage:2}
+  {id:'hyperion',name:'Hyperion',color:'#b3caff',mark:'XIV',points:250000,bosses:0,desc:'25% quicker firing and +2 boss damage.',rate:.25,damage:2},
+  {"id":"starrebel","name":"Star Rebel","mark":"XV","color":"#dfe7f0","accent":"#e95063","detail":"#ffc76f","theme":"Space-opera rebel fighter","points":12000,"bosses":0,"desc":"Four-wing attack craft. 15% faster firing.","rate":0.15},
+  {"id":"ionfang","name":"Ion Fang","mark":"XVI","color":"#657b97","accent":"#293447","detail":"#67eaff","theme":"Space-opera twin-panel interceptor","points":28000,"bosses":0,"desc":"Twin ion panels. 35% faster steering and 10% faster firing.","steer":0.35,"rate":0.1},
+  {"id":"starvoyager","name":"Star Voyager","mark":"XVII","color":"#c5d5e4","accent":"#5898f0","detail":"#ef646f","theme":"Starship exploration cruiser","points":50000,"bosses":0,"desc":"Saucer and twin warp nacelles. Weapons last 3s longer; +15% super charge.","duration":3,"charge":0.15},
+  {"id":"nightvigil","name":"Night Vigil","mark":"XVIII","color":"#59637c","accent":"#242c40","detail":"#f8dd73","theme":"Gothic night vigilante","points":90000,"bosses":0,"desc":"Bat-wing stealth fighter. 40% faster steering.","steer":0.4},
+  {"id":"solarguardian","name":"Solar Guardian","mark":"XIX","color":"#387be5","accent":"#f14e64","detail":"#ffe277","theme":"Red-caped solar hero","points":150000,"bosses":0,"desc":"Solar-powered defender. +1 boss damage; 20% faster super charge.","damage":1,"charge":0.2},
+  {"id":"webweaver","name":"Web Weaver","mark":"XX","color":"#e94b68","accent":"#375fca","detail":"#edfaff","theme":"Red-and-blue web-slinger","points":220000,"bosses":0,"desc":"Agile web-wing fighter. 30% faster steering; 20% faster firing.","steer":0.3,"rate":0.2},
+  {"id":"gammaforce","name":"Gamma Force","mark":"XXI","color":"#95df58","accent":"#7549b5","detail":"#eaffaa","theme":"Gamma-powered green powerhouse","points":0,"bosses":20,"desc":"Heavy gamma armor. Shields last 6s longer; +2 boss damage.","shield":6,"damage":2}
 ];
 // Distinct original pixel-art hulls; the collision radius stays the same.
 const shipPixels={
@@ -144,7 +151,14 @@ const shipPixels={
   sentinel:['010111010','111111111','111111111','101111101','111111111','110111011','110000011'],
   hyperion:['100010001','110111011','111111111','011111110','111111111','101111101','101010101']
 };
-function shipArt(ship){const pixels=shipPixels[ship.id],color=hullPaint(ship),c=cosmeticsFor(ship.id);return '<svg class="mini-ship" viewBox="0 0 45 39" aria-hidden="true">'+pixels.map((row,y)=>[...row].map((v,x)=>v==='1'?'<rect x="'+(x*5)+'" y="'+(y*5)+'" width="5" height="5" fill="'+panelColor(pixels,y,x,color,c.pattern)+'"/>':'').join('')).join('')+'<rect x="19" y="12" width="7" height="12" rx="1" fill="#192d48"/><rect x="21" y="14" width="3" height="8" fill="'+cockpitOptions[c.cockpit][1]+'"/>'+(c.trail==='none'?'':'<rect x="20" y="35" width="5" height="4" fill="'+(trailOptions[c.trail][1]||'#ffe3a0')+'"/>')+'</svg>'}
+const themedHullArt={"starrebel":["000010000","a0011100a","a001b100a","1a01110a1","11a111a11","a0011100a","a0100010a"],"ionfang":["aa00000aa","a1001001a","a101b101a","a1111111a","a1011101a","a1000001a","aa00000aa"],"starvoyager":["001111100","0111b1110","111bbb111","011111110","a0011100a","b0001000b","a0000000a"],"nightvigil":["a0001000a","aa01110aa","aaa1b1aaa","1aa111aa1","1111b1111","010111010","000101000"],"solarguardian":["000010000","000111000","0011b1100","a0111110a","aa11b11aa","aaa111aaa","aa01010aa"],"webweaver":["a0001000a","0a01b10a0","00a111a00","aab111baa","0a11111a0","a0011100a","001000100"],"gammaforce":["011010110","111111111","11a1b1a11","111111111","a1111111a","aa11111aa","a1100011a"]};
+for(const [id,rows] of Object.entries(themedHullArt))shipPixels[id]=rows.map(row=>row.replace(/[ab]/g,'1'));
+function shipPanelColor(ship,pixels,row,col,color,cos){
+  const token=themedHullArt[ship?.id]?.[row]?.[col];
+  if(ship?.theme&&cos.paint==='stock'&&cos.pattern==='plain'){if(token==='a')return ship.accent;if(token==='b')return ship.detail;}
+  return panelColor(pixels,row,col,color,cos.pattern);
+}
+function shipArt(ship){const pixels=shipPixels[ship.id],color=hullPaint(ship),c=cosmeticsFor(ship.id);return '<svg class="mini-ship" viewBox="0 0 45 39" aria-hidden="true">'+pixels.map((row,y)=>[...row].map((v,x)=>v==='1'?'<rect x="'+(x*5)+'" y="'+(y*5)+'" width="5" height="5" fill="'+shipPanelColor(ship,pixels,y,x,color,c)+'"/>':'').join('')).join('')+'<rect x="19" y="12" width="7" height="12" rx="1" fill="#192d48"/><rect x="21" y="14" width="3" height="8" fill="'+cockpitOptions[c.cockpit][1]+'"/>'+(c.trail==='none'?'':'<rect x="20" y="35" width="5" height="4" fill="'+(trailOptions[c.trail][1]||'#ffe3a0')+'"/>')+'</svg>'}
 const upgrades=[
   {id:'rate',icon:'⚡',name:'Overclock',desc:'15% faster weapon fire',cap:3},
   {id:'thrust',icon:'➤',name:'Thrusters',desc:'25% faster steering',cap:3},
@@ -529,11 +543,11 @@ function fleetSummary(p){
 function renderHangar(){
   const p=fleetProgress();
   $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Select an unlocked fighter or check the progress toward your next ship. Customize its appearance whenever you like.';
-  $('panel-content').innerHTML=fleetSummary(p)+'<button class="hangar-link custom-open" type="button" id="custom-open">✧ CUSTOMIZE '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+'</button><div class="ship-grid">'+ships.map(sh=>{
+  $('panel-content').innerHTML=fleetSummary(p)+'<button class="hangar-link custom-open" type="button" id="custom-open">✧ CUSTOMIZE '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+'</button>'+[false,true].map(themed=>'<h3 class="fleet-group-heading">'+(themed?'Inspired fleet · 7 special fighters':'Original fleet · 14 fighters')+'</h3><div class="ship-grid">'+ships.filter(sh=>Boolean(sh.theme)===themed).map(sh=>{
     const open=shipUnlocked(sh),sel=sh.id===profile.selected;
     const req=sh.points?fleetRequirement(p.peak,sh.points,'points'):sh.bosses?fleetRequirement(p.bosses,sh.bosses,'boss wins'):'';
-    return '<button type="button" class="ship-choice'+(sel?' selected':'')+'" data-ship="'+sh.id+'" '+(!open?'disabled':'')+' aria-pressed="'+sel+'">'+shipArt(sh)+'<span class="ship-title">'+sh.name+' <small>MK '+sh.mark+'</small></span><span class="ship-desc">'+sh.desc+'</span><span class="ship-unlock">'+(open?(sel?'✓ SELECTED':'✓ UNLOCKED · SELECT'):'🔒 LOCKED')+'</span>'+(!open?req:'')+'</button>'
-  }).join('')+'</div>';
+    return '<button type="button" class="ship-choice'+(sel?' selected':'')+'" data-ship="'+sh.id+'" '+(!open?'disabled':'')+' aria-pressed="'+sel+'">'+shipArt(sh)+'<span class="ship-title">'+sh.name+' <small>MK '+sh.mark+'</small></span>'+(sh.theme?'<span class="ship-theme">'+sh.theme+'</span>':'')+'<span class="ship-desc">'+sh.desc+'</span><span class="ship-unlock">'+(open?(sel?'✓ SELECTED':'✓ UNLOCKED · SELECT'):'🔒 LOCKED')+'</span>'+(!open?req:'')+'</button>'
+  }).join('')+'</div>').join('');
 }
 function renderCustomize(){
   const sh=ships.find(v=>v.id===profile.selected)||ships[0],c=cosmeticsFor(sh.id);
@@ -1026,8 +1040,8 @@ function drawPickupLabel(name,color,labelSize,worldX,py){
     c.strokeStyle='#080b20';c.lineWidth=4;c.lineJoin='round';c.strokeText(name,0,0);c.fillStyle=color;c.fillText(name,0,0);
   });
 }
-function paintHull(c,pixels,color,glow,cos=null){c.shadowColor=glow;c.shadowBlur=8;c.fillStyle=color;
-  for(let row=0;row<pixels.length;row++)for(let col=0;col<9;col++)if(pixels[row][col]==='1'){c.fillStyle=cos?panelColor(pixels,row,col,color,cos.pattern):color;c.fillRect((col-4.5)*4,row*5-19,4,5)}
+function paintHull(c,pixels,color,glow,cos=null,ship=null){c.shadowColor=glow;c.shadowBlur=8;c.fillStyle=color;
+  for(let row=0;row<pixels.length;row++)for(let col=0;col<9;col++)if(pixels[row][col]==='1'){c.fillStyle=cos?shipPanelColor(ship,pixels,row,col,color,cos):color;c.fillRect((col-4.5)*4,row*5-19,4,5)}
   c.shadowBlur=0;
   for(let row=0;row<pixels.length;row++)for(let col=0;col<9;col++)if(pixels[row][col]==='1'){
     const px=(col-4.5)*4,py=row*5-19;
@@ -1098,7 +1112,7 @@ for(const e of enemyShots){if(e.dead)continue;drawSprite('hostile-shot:'+e.r,48,
 for(const b of bullets){drawSprite('bullet:'+b.color+':'+b.r,48,b.x,b.y,c=>{c.fillStyle=b.color;c.shadowColor=b.color;c.shadowBlur=10;c.fillRect(-b.r,-7,b.r*2,14)})}ctx.shadowBlur=0;
 for(const p of particles){if(state==='playing'||state==='over'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}ctx.globalAlpha=Math.max(0,p.life/.6);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3)}particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
 if(state!=='ready'&&!inBonus())drawWingmen();
-if(state!=='ready'){ctx.save();ctx.translate(x,shipY());drawCosmeticAura();drawEngine();if(shipTier>=1){ctx.fillStyle='#5bc8c2';ctx.fillRect(-26,4,12,8);ctx.fillRect(14,4,12,8);ctx.fillRect(-26,-2,5,8);ctx.fillRect(21,-2,5,8)}if(shipTier>=2){ctx.fillStyle='#b4b4ff';ctx.fillRect(-18,10,8,14);ctx.fillRect(10,10,8,14);ctx.fillStyle='#ffc481';ctx.fillRect(-16,24,4,8);ctx.fillRect(12,24,4,8)}if(shipTier>=3){ctx.fillStyle='#ffe196';ctx.fillRect(-27,-12,5,18);ctx.fillRect(22,-12,5,18);ctx.fillRect(-8,-25,16,4)}if(shieldTime>0){ctx.strokeStyle='#7cdbff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,30,0,Math.PI*2);ctx.stroke()}if(magnetTime>0){ctx.strokeStyle='#ffb2df66';ctx.beginPath();ctx.arc(0,0,41,0,Math.PI*2);ctx.stroke()}if(gun){ctx.fillStyle=guns[gun].color;ctx.fillRect(-21,-2,6,17);ctx.fillRect(15,-2,6,17);if(gun==='spread'){ctx.fillRect(-27,4,4,12);ctx.fillRect(23,4,4,12)}}if(invuln>0){ctx.strokeStyle='#ffe49b';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,shieldTime>0?35:33,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1;const hullColor=flightCosmetics.paint==='stock'?(gun?guns[gun].color:activeShip.color):paintOptions[flightCosmetics.paint][1];drawSprite('hull:'+activeShip.id+':'+hullColor+':'+flightCosmetics.pattern+':'+flightCosmetics.cockpit,88,0,0,c=>paintHull(c,shipPixels[activeShip.id],hullColor,flightCosmetics.paint==='stock'?activeShip.color:hullColor,flightCosmetics));ctx.fillStyle='#e0bdff';if(flightCosmetics.trail!=='none'){ctx.fillStyle=trailOptions[flightCosmetics.trail][1]||'#e0bdff';ctx.fillRect(-4,17,8,reducedMotion?9:7+Math.floor(time*12)%3*3);}
+if(state!=='ready'){ctx.save();ctx.translate(x,shipY());drawCosmeticAura();drawEngine();if(shipTier>=1){ctx.fillStyle='#5bc8c2';ctx.fillRect(-26,4,12,8);ctx.fillRect(14,4,12,8);ctx.fillRect(-26,-2,5,8);ctx.fillRect(21,-2,5,8)}if(shipTier>=2){ctx.fillStyle='#b4b4ff';ctx.fillRect(-18,10,8,14);ctx.fillRect(10,10,8,14);ctx.fillStyle='#ffc481';ctx.fillRect(-16,24,4,8);ctx.fillRect(12,24,4,8)}if(shipTier>=3){ctx.fillStyle='#ffe196';ctx.fillRect(-27,-12,5,18);ctx.fillRect(22,-12,5,18);ctx.fillRect(-8,-25,16,4)}if(shieldTime>0){ctx.strokeStyle='#7cdbff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,30,0,Math.PI*2);ctx.stroke()}if(magnetTime>0){ctx.strokeStyle='#ffb2df66';ctx.beginPath();ctx.arc(0,0,41,0,Math.PI*2);ctx.stroke()}if(gun){ctx.fillStyle=guns[gun].color;ctx.fillRect(-21,-2,6,17);ctx.fillRect(15,-2,6,17);if(gun==='spread'){ctx.fillRect(-27,4,4,12);ctx.fillRect(23,4,4,12)}}if(invuln>0){ctx.strokeStyle='#ffe49b';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,shieldTime>0?35:33,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1;const hullColor=flightCosmetics.paint==='stock'?(activeShip.theme?activeShip.color:gun?guns[gun].color:activeShip.color):paintOptions[flightCosmetics.paint][1];drawSprite('hull:'+activeShip.id+':'+hullColor+':'+flightCosmetics.pattern+':'+flightCosmetics.cockpit,88,0,0,c=>paintHull(c,shipPixels[activeShip.id],hullColor,flightCosmetics.paint==='stock'?activeShip.color:hullColor,flightCosmetics,activeShip));ctx.fillStyle='#e0bdff';if(flightCosmetics.trail!=='none'){ctx.fillStyle=trailOptions[flightCosmetics.trail][1]||'#e0bdff';ctx.fillRect(-4,17,8,reducedMotion?9:7+Math.floor(time*12)%3*3);}
   if(gun==='drone'){ctx.fillStyle='#c4ffa0';for(const offset of [-34,34]){ctx.fillRect(offset-6,-4,12,8);ctx.fillRect(offset-2,-8,4,16);ctx.fillStyle='#82d4c1';ctx.fillRect(offset-2,5,4,6);ctx.fillStyle='#c4ffa0'}}
   ctx.restore();}
 if(toastTime>0&&state==='playing'){toastTime-=dt;if(toastTime<=0)$('toast').textContent=''} }
@@ -1133,7 +1147,7 @@ function drawDockScene(){
   ctx.save();ctx.translate(px,py);ctx.scale(scale,scale);
   const thrust=launching?Math.min(1,p*4):1-smooth((p-.65)/.25);
   if(thrust>.02&&flightCosmetics.trail!=='none'){ctx.globalAlpha=.75*thrust;ctx.fillStyle=trailOptions[flightCosmetics.trail][1]||'#91f2e5';ctx.beginPath();ctx.moveTo(-5,13);ctx.lineTo(0,17+26*thrust);ctx.lineTo(5,13);ctx.fill();ctx.globalAlpha=1;}
-  drawSprite('dock-hull:'+activeShip.id+':'+color+':'+flightCosmetics.pattern+':'+flightCosmetics.cockpit,88,0,0,c=>paintHull(c,shipPixels[activeShip.id],color,color,flightCosmetics));ctx.restore();
+  drawSprite('dock-hull:'+activeShip.id+':'+color+':'+flightCosmetics.pattern+':'+flightCosmetics.cockpit,88,0,0,c=>paintHull(c,shipPixels[activeShip.id],color,color,flightCosmetics,activeShip));ctx.restore();
   // The escort ships use their permanent slots throughout the sequence.
   const gap=Math.min(bw*.23,42);for(const wing of wingmen){const dx=wing.slot===0?-gap:wing.slot===1?gap:0,dy=wing.slot===2?-36:15;ctx.save();ctx.translate(Math.max(12,Math.min(w-12,px+dx)),py+dy);ctx.scale(.48,.48);drawSprite('wingman-hull',88,0,0,c=>paintHull(c,shipPixels.interceptor,'#a6ffe7','#a6ffe7'));ctx.restore()}
 }
@@ -1155,12 +1169,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.3.3 · ALIEN FRONTS';
+if(versionLabel)versionLabel.textContent='V2.3.4 · LEGENDS FLEET';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.3.3';
+const APP_VERSION='2.3.4';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
