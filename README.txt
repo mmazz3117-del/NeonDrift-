@@ -1,4 +1,4 @@
-NEON DRIFT 2.2.1 — FLIGHT CONTROL
+NEON DRIFT 2.2.2 — ARSENAL EXPANSION
 
 Extract this ZIP and upload all files directly to the existing GitHub Pages repository root (replace matching files). Keep any existing sectors/ artwork and unrelated files. Commit changes. Reload the same game URL; saved scores and ships use the same storage keys.
 
@@ -23,3 +23,5 @@ New app branding: the browser/desktop ICO, iPhone apple-touch-icon, 192px and 51
 2.2.0: removes the deprecated translucent iOS status-bar meta tag and uses a sticky opaque header in installed iPhone mode. Existing edge-to-edge installs keep controls below the native blur band and use the large viewport in portrait. No screen-height override for fresh/non-edge installs or Safari tabs. Tap the version label on the launch screen to see local screen-fit measurements; no information is transmitted. Existing saves and PC gameplay are untouched. Older home-screen installations may retain their original status-bar style. Do not delete the installed app or clear website storage to troubleshoot. Test on actual iPhone before relying on the new fit.
 
 2.2.1: iPhone Log, Hangar and Superweapon dialogs now reserve safe-area space, with a fixed Close control and separate scrolling content. Pause or finish a level to access New Game / Restart. Confirming ends and records the previous flight before starting from Level 1; cancel preserves the paused/intermission run. Existing saved progress, settings, game balance and main layout unchanged.
+
+2.2.2: five superweapons, including Singularity Vortex (6s, gravitational pull and collapse) and Phoenix Protocol (8s, damage protection and contact destruction). Four additional ships: Spectre (140,000 points), Aurora (180,000), Sentinel (15 bosses), Hyperion (250,000). Choose MODE on the launch screen or after a run: Classic (original campaign), Blitz (half-length stages), Iron Flight (one shield, no field repair). New modes have separate top-10 boards and personal bests; all lifetime stats and unlocks are shared. Classic records and storage keys preserved. Previous mode selection is saved. Existing iPhone safe-area styling and performance controls retained.
