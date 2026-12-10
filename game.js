@@ -242,7 +242,8 @@ function readProfile(){
   return blank;
 }
 let profile=readProfile(),runStats=emptyStats(),flushedStats=emptyStats(),runUpgrades={},upgradeOffers=[],selectedUpgrade='',activeShip=ships[0],modalKind='',runRecorded=false;
-let homeNavigation=false;
+let homeNavigation=false,setupStep=-1,setupFromHome=false;
+const setupSteps=["Difficulty","Game mode","Ship","Superweapon","Review"];
 flightMode=profile.flightMode;difficulty=profile.difficulty;recordDifficulty=difficulty;
 const modeScores=(id=flightMode,diff=difficulty)=>diff==='easy'?(id==='classic'?profile.scores:profile.modeScores[id]):profile.difficultyScores[diff][id];
 const modeBest=()=>difficulty==='easy'&&flightMode==='classic'?Math.max(best,modeScores()[0]?.score||0):(modeScores()[0]?.score||0);
@@ -458,19 +459,22 @@ function showPanel(kind){
   if(state==='docking'||state==='launching')return;
   if(['hangar','customize','super','mode'].includes(kind)&&state!=='ready'&&state!=='over')return;
   if(kind==='home'&&state==='intermission')return;
+  $('setup-nav').hidden=true;$('flight-panel').classList.remove('setup-active');$('panel-kicker').textContent='NEON DRIFT / PILOT PROFILE';
   if(modalKind==='home'&&kind!=='home')homeNavigation=true;
   if(kind==='home')homeNavigation=false;
   if(state==='playing')pause();
   modalKind=kind;$('flight-panel').hidden=false;
   if(kind==='records')recordDifficulty=difficulty;
   if(kind==='home')renderHome();else if(kind==='settings')renderHomeSettings();else if(kind==='customize')renderCustomize();else if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else if(kind==='mode')renderModes();else if(kind==='restart'||kind==='home-exit')renderRestart();else renderRecords();
-  const close=$('panel-close');close.querySelector('.panel-close-label').textContent=homeNavigation?'Back ':'Close ';close.setAttribute('aria-label',homeNavigation?'Back to Command Center':'Close panel');
+  const close=$('panel-close');close.querySelector('.panel-close-label').textContent=homeNavigation||setupStep>=0?'Back ':'Close ';close.setAttribute('aria-label',setupStep>=0?'Back to flight setup':homeNavigation?'Back to Command Center':'Close panel');
   $('flight-panel').querySelector('.flight-dialog').scrollTop=0;
   $('flight-panel').querySelector('.panel-scroll').scrollTop=0;
   $('panel-close').focus({preventScroll:true});
 }
 function closePanel(restoreFocus=true){
   const previous=modalKind;
+  if(restoreFocus!==false&&setupStep>=0){if(previous==='customize'){openSetupStep(2);return;}if(previous==='setup'){cancelSetup();return;}}
+  $('setup-nav').hidden=true;$('flight-panel').classList.remove('setup-active');$('panel-kicker').textContent='NEON DRIFT / PILOT PROFILE';
   if(restoreFocus!==false&&homeNavigation&&previous!=='home'){showPanel('home');return;}
   modalKind='';homeNavigation=false;$('flight-panel').hidden=true;
   if(restoreFocus!==false)$(previous==='restart'?'restart-run':previous==='records'?'records':'home-menu').focus({preventScroll:true});
@@ -480,7 +484,7 @@ function renderHome(){
   $('panel-title').textContent='Command Center';
   $('panel-sub').textContent=live?'Your flight is paused. Resume whenever you are ready, or end this flight to change its loadout.':'Prepare your next flight. Everything is in one place.';
   const tile=(id,icon,label,detail,locked=false)=>'<button type="button" class="command-tile" data-home="'+id+'" '+(locked?'disabled':'')+'><span class="command-icon" aria-hidden="true">'+icon+'</span><span><strong>'+label+'</strong><small>'+detail+'</small></span><span aria-hidden="true">'+(locked?'🔒':'›')+'</span></button>';
-  $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(ship)+'</div><div><small>ACTIVE FIGHTER</small><strong>'+ship.name+' · MK '+ship.mark+'</strong><span>'+weapon.name+' · '+flightModes[flightMode].name+' · '+tuning().name+'</span><span>'+paintOptions[cos.paint][0]+' / '+trailOptions[cos.trail][0]+'</span></div></div><button type="button" class="primary command-launch" data-home="launch">'+(live?'Resume flight':'Launch flight')+' <span>→</span></button><div class="command-grid">'+tile('hangar','✧','Hangar',ships.filter(shipUnlocked).length+' of '+ships.length+' ships unlocked',live)+tile('customize','◈','Customize','Paint · armor · cockpit · effects',live)+tile('super','✷','Superweapon',weapon.name,live)+tile('mode','⚑','Mode &amp; difficulty',flightModes[flightMode].name+' · '+tuning().name,live)+tile('records','▤','Flight records',modeBest().toLocaleString()+' personal best')+tile('settings','⚙','Settings','Sound · graphics · controls')+'</div>'+(live?'<button class="hangar-link command-end" type="button" data-home="home-exit">END FLIGHT &amp; RETURN TO COMMAND CENTER</button>':'');
+  $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(ship)+'</div><div><small>ACTIVE FIGHTER</small><strong>'+ship.name+' · MK '+ship.mark+'</strong><span>'+weapon.name+' · '+flightModes[flightMode].name+' · '+tuning().name+'</span><span>'+paintOptions[cos.paint][0]+' / '+trailOptions[cos.trail][0]+'</span></div></div>'+(live?'<button type="button" class="primary command-launch" data-home="launch">Resume flight <span>→</span></button>':'')+'<div class="command-grid">'+tile('hangar','✧','Hangar',ships.filter(shipUnlocked).length+' of '+ships.length+' ships unlocked',live)+tile('customize','◈','Customize','Paint · armor · cockpit · effects',live)+tile('super','✷','Superweapon',weapon.name,live)+tile('mode','⚑','Mode &amp; difficulty',flightModes[flightMode].name+' · '+tuning().name,live)+tile('records','▤','Flight records',modeBest().toLocaleString()+' personal best')+tile('settings','⚙','Settings','Sound · graphics · controls')+'</div>'+(live?'<button class="hangar-link command-end" type="button" data-home="home-exit">END FLIGHT &amp; RETURN TO COMMAND CENTER</button>':'<button type="button" class="primary command-launch prepare-flight" data-home="setup">Prepare next flight <span>→</span></button>');
 }
 function renderHomeSettings(){
   $('panel-title').textContent='Flight settings';$('panel-sub').textContent='These preferences are saved on this device.';
@@ -491,11 +495,11 @@ function renderHomeSettings(){
 function renderRestart(){
   const leaving=modalKind==='home-exit';
   $('panel-title').textContent=leaving?'End this flight?':'Start a new game?';
-  $('panel-sub').textContent='Your current flight will end and its score will be saved to Flight records. '+(leaving?'Return to Command Center to prepare your next flight.':'A new flight starts at Level 1 with '+maxLives()+' '+(maxLives()===1?'shield':'shields')+'.')+' Unlocked ships, achievements and settings stay saved.';
+  $('panel-sub').textContent='Your current flight will end and its score will be saved to Flight records. '+(leaving?'Return to Command Center to prepare your next flight.':'Choose your next difficulty, mode, ship and superweapon before launching.')+' Unlocked ships, achievements and settings stay saved.';
   $('panel-content').innerHTML='<div class="restart-actions"><button type="button" class="primary" id="confirm-restart">'+(leaving?'End flight &amp; return':'Start new game')+' <span>→</span></button><button type="button" class="hangar-link" id="cancel-restart">Cancel — keep current flight</button></div>';
 }
 function requestRestart(){if(!modalKind&&(state==='paused'||state==='intermission'))showPanel('restart')}
-function restartFlight(){if(!['restart','home-exit'].includes(modalKind)||(state!=='paused'&&state!=='intermission'))return;const leaving=modalKind==='home-exit';closePanel(false);if(leaving){end();showPanel('home')}else{finishRun();start();unlockAudio();}}
+function restartFlight(){if(!['restart','home-exit'].includes(modalKind)||(state!=='paused'&&state!=='intermission'))return;const leaving=modalKind==='home-exit';closePanel(false);end();document.body.classList.toggle('intermission',false);if(leaving){showPanel('home')}else{beginSetup(false);}}
 
 function renderHangar(){
   $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Unlock fighters with score milestones or boss victories. Select a ship, then tap Customize above the fleet to change its paint, armor, cockpit lighting, engine trail and energy effect.';
@@ -514,14 +518,14 @@ function renderCustomize(){
 function selectCosmetic(key,id){if(modalKind!=='customize')return;const opts=cosmeticGroups[key];if(!opts||!Object.hasOwn(opts,id))return;const c=cosmeticsFor(profile.selected);c[key]=id;profile.cosmetics[profile.selected]=c;persistProfile();const scroll=$('flight-panel').querySelector('.panel-scroll'),pos=scroll.scrollTop;renderCustomize();scroll.scrollTop=pos;}
 function selectShip(id){
   const ship=ships.find(sh=>sh.id===id);
-  if(!ship||!shipUnlocked(ship)||modalKind!=='hangar')return;
-  profile.selected=id;persistProfile();$('hangar').textContent='HANGAR · '+ship.name.toUpperCase();renderHangar();
+  if(!ship||!shipUnlocked(ship)||(modalKind!=='hangar'&&!(modalKind==='setup'&&setupStep===2)))return;
+  profile.selected=id;persistProfile();$('hangar').textContent='HANGAR · '+ship.name.toUpperCase();if(modalKind==='setup')refreshSetup();else renderHangar();
 }
 function renderSuper(){
   $('panel-title').textContent='Superweapon loadout';$('panel-sub').textContent='Choose one superweapon for your next flight. Destroy enemies and collect stars to charge it. All five are available now.';
   $('panel-content').innerHTML='<div class="super-grid">'+superWeapons.map(a=>'<button type="button" class="super-choice'+(profile.superChoice===a.id?' selected':'')+'" data-super="'+a.id+'" aria-pressed="'+(profile.superChoice===a.id)+'" style="--weapon-color:'+a.color+'"><span class="weapon-icon">'+a.icon+'</span><strong>'+a.name+'</strong><small>'+a.desc+'</small><span class="weapon-duration">'+a.duration+' SECONDS · '+(profile.superChoice===a.id?'SELECTED ✓':'SELECT')+'</span></button>').join('')+'</div>';
 }
-function selectSuper(id){const a=superWeapons.find(v=>v.id===id);if(!a||modalKind!=='super')return;profile.superChoice=id;superChoice=a;persistProfile();updateSuperMenu();renderSuper();hudSuper()}
+function selectSuper(id){const a=superWeapons.find(v=>v.id===id);if(!a||(modalKind!=='super'&&!(modalKind==='setup'&&setupStep===3)))return;profile.superChoice=id;superChoice=a;persistProfile();updateSuperMenu();if(modalKind==='setup')refreshSetup();else renderSuper();hudSuper()}
 function updateSuperMenu(){$('super-select').textContent='SUPER · '+superChoice.short}
 function updateModeMenu(){
   $('game-mode').textContent='MODE · '+flightModes[flightMode].name.toUpperCase();
@@ -539,8 +543,55 @@ function renderModes(){
   $('panel-title').textContent='Mode & difficulty';$('panel-sub').textContent='Choose your difficulty and game mode for the next flight. Each combination has its own scores. Unlocks and achievements are shared.';
   $('panel-content').innerHTML='<h3>Difficulty</h3>'+difficultyChoices(difficulty,'data-difficulty')+'<p class="difficulty-desc">'+tuning().desc+'</p><h3>Game mode</h3><div class="challenge-grid">'+Object.entries(flightModes).map(([id,m])=>'<button type="button" class="challenge-choice'+(flightMode===id?' selected':'')+'" data-challenge="'+id+'" aria-pressed="'+(flightMode===id)+'"><span>'+m.icon+'</span><div><strong>'+m.name+'</strong><small>'+m.desc+'</small><b>'+(flightMode===id?'SELECTED ✓':'SELECT')+'</b></div></button>').join('')+'</div>';
 }
-function selectMode(id){if(modalKind!=='mode'||!Object.hasOwn(flightModes,id)||(state!=='ready'&&state!=='over'))return;flightMode=id;profile.flightMode=id;persistProfile();updateModeMenu();renderModes()}
-function selectDifficulty(id){if(modalKind!=='mode'||!Object.hasOwn(difficulties,id)||(state!=='ready'&&state!=='over'))return;difficulty=id;profile.difficulty=id;persistProfile();updateModeMenu();renderModes()}
+function selectMode(id){if((modalKind!=='mode'&&!(modalKind==='setup'&&setupStep===1))||!Object.hasOwn(flightModes,id)||(state!=='ready'&&state!=='over'))return;flightMode=id;profile.flightMode=id;persistProfile();updateModeMenu();if(modalKind==='setup')refreshSetup();else renderModes()}
+function selectDifficulty(id){if((modalKind!=='mode'&&!(modalKind==='setup'&&setupStep===0))||!Object.hasOwn(difficulties,id)||(state!=='ready'&&state!=='over'))return;difficulty=id;profile.difficulty=id;persistProfile();updateModeMenu();if(modalKind==='setup')refreshSetup();else renderModes()}
+// 2.3.0: required preflight sequence, with saved defaults and explicit review.
+function beginSetup(fromHome=false){
+  if(state!=='ready'&&state!=='over')return;
+  setupFromHome=fromHome;homeNavigation=false;openSetupStep(0);
+}
+function openSetupStep(step){
+  if(state!=='ready'&&state!=='over')return;
+  setupStep=Math.max(0,Math.min(setupSteps.length-1,step));modalKind='setup';
+  $('flight-panel').hidden=false;$('flight-panel').classList.add('setup-active');
+  $('setup-nav').hidden=false;renderSetup();
+  const scroll=$('flight-panel').querySelector('.panel-scroll');scroll.scrollTop=0;
+  $('setup-next').focus({preventScroll:true});
+}
+function refreshSetup(){const scroll=$('flight-panel').querySelector('.panel-scroll'),pos=scroll.scrollTop;renderSetup();scroll.scrollTop=pos;}
+function renderSetup(){
+  const sh=ships.find(v=>v.id===profile.selected&&shipUnlocked(v))||ships[0];
+  const weapon=superWeapons.find(v=>v.id===profile.superChoice)||superWeapons[0];
+  const c=cosmeticsFor(sh.id);
+  $('panel-kicker').textContent='PREFLIGHT / STEP '+(setupStep+1)+' OF '+setupSteps.length;
+  const stepBar='<div class="setup-progress" aria-label="Setup progress">'+setupSteps.map((name,i)=>'<span class="'+(i===setupStep?'current':i<setupStep?'complete':'')+'" '+(i===setupStep?'aria-current="step"':'')+'><b>'+(i<setupStep?'✓':i+1)+'</b><small>'+name+'</small></span>').join('')+'</div>';
+  if(setupStep===0){
+    $('panel-title').textContent='Choose difficulty';$('panel-sub').textContent='Easy is the original game. Select the challenge for this flight.';
+    $('panel-content').innerHTML='<div class="challenge-grid setup-difficulties">'+Object.entries(difficulties).map(([id,d])=>'<button type="button" class="challenge-choice'+(difficulty===id?' selected':'')+'" data-difficulty="'+id+'" aria-pressed="'+(difficulty===id)+'"><span>'+d.icon+'</span><div><strong>'+d.name+'</strong><small>'+d.desc+'</small><b>'+(difficulty===id?'SELECTED ✓':'SELECT')+'</b></div></button>').join('')+'</div>';
+  }else if(setupStep===1){
+    $('panel-title').textContent='Choose game mode';$('panel-sub').textContent='Select a campaign or challenge. Difficulty: '+tuning().name+'.';
+    $('panel-content').innerHTML='<div class="challenge-grid">'+Object.entries(flightModes).map(([id,m])=>'<button type="button" class="challenge-choice'+(flightMode===id?' selected':'')+'" data-challenge="'+id+'" aria-pressed="'+(flightMode===id)+'"><span>'+m.icon+'</span><div><strong>'+m.name+'</strong><small>'+m.desc+'</small><b>'+(flightMode===id?'SELECTED ✓':'SELECT')+'</b></div></button>').join('')+'</div>';
+  }else if(setupStep===2){renderHangar();$('panel-sub').textContent='Choose an unlocked fighter. Customize its paint, armor, cockpit and effects if you like.';}
+  else if(setupStep===3){renderSuper();}
+  else{
+    $('panel-title').textContent='Ready for launch';$('panel-sub').textContent='Review your flight configuration. Launch only when you are ready.';
+    const item=(i,label,value)=>'<button type="button" class="command-tile setup-review-tile" data-setup-edit="'+i+'"><span><small>'+label+'</small><strong>'+value+'</strong></span><span>Edit ›</span></button>';
+    $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(sh)+'</div><div><small>FLIGHT CONFIGURATION</small><strong>'+sh.name+' · MK '+sh.mark+'</strong><span>'+paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0]+'</span></div></div><div class="command-grid">'+item(0,'Difficulty',tuning().name)+item(1,'Game mode',flightModes[flightMode].name)+item(2,'Fighter',sh.name)+item(3,'Superweapon',weapon.name)+'</div><p class="setup-note">Starting shields: '+maxLives()+' · Records tracked separately for '+flightModes[flightMode].name+' / '+tuning().name+'.</p>';
+  }
+  $('panel-content').innerHTML=stepBar+$('panel-content').innerHTML;
+  $('setup-back').textContent=setupStep===0?'Cancel':'← Back';
+  $('setup-next').textContent=setupStep===4?'Launch game →':'Continue →';
+  const close=$('panel-close');close.querySelector('.panel-close-label').textContent='Close ';close.setAttribute('aria-label','Cancel flight setup');
+}
+function cancelSetup(){const fromHome=setupFromHome;setupStep=-1;setupFromHome=false;closePanel(false);if(fromHome)showPanel('home');else $('play').focus({preventScroll:true});}
+function setupNext(){
+  if(modalKind!=='setup'||(state!=='ready'&&state!=='over'))return;
+  if(setupStep<4){openSetupStep(setupStep+1);return;}
+  setupStep=-1;setupFromHome=false;closePanel(false);start();unlockAudio();if(sectorWarp>0)sfx('warp');
+}
+$('setup-back').addEventListener('click',()=>{if(modalKind!=='setup')return;if(setupStep>0)openSetupStep(setupStep-1);else cancelSetup()});
+$('setup-next').addEventListener('click',setupNext);
+$('panel-content').addEventListener('click',e=>{const edit=e.target.closest('[data-setup-edit]');if(edit&&modalKind==='setup'&&setupStep===4)openSetupStep(Number(edit.dataset.setupEdit))});
 function renderRecords(){
   updateUnlocks();
   $('panel-title').textContent='Flight records';$('panel-sub').textContent='Saved on this device. Lifetime stats are shared; leaderboards are separated by mode and difficulty. Previous records are preserved under Easy.';
@@ -560,12 +611,12 @@ $('restart-run').addEventListener('click',requestRestart);
 $('home-menu').addEventListener('click',()=>showPanel('home'));
 $('panel-content').addEventListener('click',e=>{
   const choice=e.target.closest('[data-home]');
-  if(choice&&modalKind==='home'&&!choice.disabled){const dest=choice.dataset.home;if(dest==='launch'){closePanel(false);$('play').click()}else showPanel(dest);return;}
+  if(choice&&modalKind==='home'&&!choice.disabled){const dest=choice.dataset.home;if(dest==='launch'&&state==='paused'){closePanel(false);$('play').click()}else if(dest==='setup')beginSetup(true);else showPanel(dest);return;}
   const setting=e.target.closest('[data-setting]');if(setting&&modalKind==='settings'&&['sound','crt','graphics','fire-side'].includes(setting.dataset.setting)){$(setting.dataset.setting).click();renderHomeSettings();}
 });
 $('panel-content').addEventListener('click',e=>{if(e.target.closest('#confirm-restart'))restartFlight();else if(e.target.closest('#cancel-restart'))closePanel()});
 $('flight-panel').addEventListener('click',e=>{if(e.target===$('flight-panel'))closePanel()});
-$('panel-content').addEventListener('click',e=>{const button=e.target.closest('[data-ship]');if(button)selectShip(button.dataset.ship);const weapon=e.target.closest('[data-super]');if(weapon)selectSuper(weapon.dataset.super);const challenge=e.target.closest('[data-challenge]');if(challenge)selectMode(challenge.dataset.challenge);const diff=e.target.closest('[data-difficulty]');if(diff)selectDifficulty(diff.dataset.difficulty);const rd=e.target.closest('[data-record-difficulty]');if(rd&&modalKind==='records'&&Object.hasOwn(difficulties,rd.dataset.recordDifficulty)){recordDifficulty=rd.dataset.recordDifficulty;renderRecords()}if(e.target.closest('#custom-open'))showPanel('customize');if(e.target.closest('#custom-back'))showPanel('hangar');const custom=e.target.closest('[data-cosmetic]');if(custom)selectCosmetic(custom.dataset.cosmetic,custom.dataset.style);const jump=e.target.closest('[data-cosjump]');if(jump&&modalKind==='customize')$('cos-'+jump.dataset.cosjump)?.scrollIntoView({block:'start'})});
+$('panel-content').addEventListener('click',e=>{const button=e.target.closest('[data-ship]');if(button)selectShip(button.dataset.ship);const weapon=e.target.closest('[data-super]');if(weapon)selectSuper(weapon.dataset.super);const challenge=e.target.closest('[data-challenge]');if(challenge)selectMode(challenge.dataset.challenge);const diff=e.target.closest('[data-difficulty]');if(diff)selectDifficulty(diff.dataset.difficulty);const rd=e.target.closest('[data-record-difficulty]');if(rd&&modalKind==='records'&&Object.hasOwn(difficulties,rd.dataset.recordDifficulty)){recordDifficulty=rd.dataset.recordDifficulty;renderRecords()}if(e.target.closest('#custom-open'))showPanel('customize');if(e.target.closest('#custom-back')){if(setupStep>=0)openSetupStep(2);else showPanel('hangar');}const custom=e.target.closest('[data-cosmetic]');if(custom)selectCosmetic(custom.dataset.cosmetic,custom.dataset.style);const jump=e.target.closest('[data-cosjump]');if(jump&&modalKind==='customize')$('cos-'+jump.dataset.cosjump)?.scrollIntoView({block:'start'})});
 $('hangar').textContent='HANGAR · '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase();
 
 updateSuperMenu();
@@ -837,8 +888,8 @@ function start(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$
 function overlay(title,message,button,tag){$('dock-status').hidden=true;$('restart-run').hidden=state!=='paused'&&state!=='intermission';$('home-menu').hidden=!['ready','over','paused'].includes(state);$('hangar').hidden=true;$('super-select').hidden=true;$('game-mode').hidden=true;$('upgrade-area').hidden=true;$('play').disabled=false;$('title').innerHTML=title;$('message').textContent=message;$('play').innerHTML=button+' <span>→</span>';$('eyebrow').textContent=tag;$('overlay').style.display='flex'}
 function pause(){if(state==='playing'){closeSectorBanner();state='paused';hudSuper();audioGate();keys={};dragging=false;activePointer=null;lastMouseClientX=null;overlay('Take a<br><em>breather.</em>','Your flight is right where you left it.','Keep flying','FLIGHT PAUSED');$('pause').textContent='▶';$('pause').setAttribute('aria-label','Resume game')}else if(state==='paused'){state='playing';hudSuper();audioGate();$('overlay').style.display='none';$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game')}}
 function finishRun(){score=Math.floor(score);const record=score>modeBest();recordRun();if(record&&flightMode==='classic'&&difficulty==='easy'){best=score;try{localStorage.setItem('neon-drift-best',String(best))}catch{}}$('best').textContent=modeBest().toLocaleString();return record}
-function end(){closeSectorBanner();$('toast').textContent='';toastTime=0;state='over';sfx('over');const record=finishRun();overlay('Nice<br><em>flight.</em>',score.toLocaleString()+' points · Level '+level+' · '+runStats.bosses+' bosses. '+(record?'A new personal best!':'Your next best run is one tap away.'),'Play again',record?'NEW PERSONAL BEST':'FLIGHT COMPLETE');$('pause').disabled=true;hud()}
-$('play').addEventListener('click',()=>{if(modalKind||state==='docking'||state==='launching'||state==='intermission'&&!selectedUpgrade)return;state==='intermission'?beginLaunch():state==='paused'?pause():start();const needsWarp=sectorWarp>0&&(!audioCtx||audioCtx.state!=='running');unlockAudio();if(needsWarp)sfx('warp')});$('pause').addEventListener('click',()=>{pause();if(state==='playing')unlockAudio()});
+function end(){closeSectorBanner();$('toast').textContent='';toastTime=0;state='over';sfx('over');const record=finishRun();overlay('Nice<br><em>flight.</em>',score.toLocaleString()+' points · Level '+level+' · '+runStats.bosses+' bosses. '+(record?'A new personal best!':'Prepare your next flight.'),'Set up next flight',record?'NEW PERSONAL BEST':'FLIGHT COMPLETE');$('pause').disabled=true;hud()}
+$('play').addEventListener('click',()=>{if(modalKind||state==='docking'||state==='launching'||state==='intermission'&&!selectedUpgrade)return;if(state==='ready'||state==='over'){beginSetup(false);return;}if(state!=='intermission'&&state!=='paused')return;state==='intermission'?beginLaunch():pause();const needsWarp=sectorWarp>0&&(!audioCtx||audioCtx.state!=='running');unlockAudio();if(needsWarp)sfx('warp')});$('pause').addEventListener('click',()=>{pause();if(state==='playing')unlockAudio()});
 // Pointer events touch only a number: no forced style calculation or layout read.
 function mouseTarget(clientX){return Math.max(18,Math.min(w-18,clientX-canvasLeft))}
 function steer(e){if(Number.isFinite(e.clientX)){lastMouseClientX=e.clientX;target=mouseTarget(e.clientX)}}
@@ -1052,12 +1103,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.2.9 · DIFFICULTY';
+if(versionLabel)versionLabel.textContent='V2.3.0 · PREFLIGHT';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.2.9';
+const APP_VERSION='2.3.0';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);

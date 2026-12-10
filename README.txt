@@ -1,3 +1,6 @@
+NEON DRIFT 2.3.0 — PREFLIGHT
+New flight: choose difficulty, game mode, ship, superweapon and review before launch. Saved choices are preselected; cancel returns without starting a flight. Restart saves the current run and opens setup. Existing gameplay and layout are unchanged. Upload all 11 files to your existing GitHub Pages root; retain sector art.
+
 NEON DRIFT 2.2.3 — COUNTERFIRE
 
 Extract this ZIP and upload all files directly to the existing GitHub Pages repository root (replace matching files). Keep any existing sectors/ artwork and unrelated files. Commit changes. Reload the same game URL; saved scores and ships use the same storage keys.
