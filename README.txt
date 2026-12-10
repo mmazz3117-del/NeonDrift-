@@ -1,15 +1,15 @@
-NEON DRIFT 2.1.4 — MOBILE EDITION
+NEON DRIFT 2.1.5 — FLEET EXPANSION
 
-This source update uses the supplied v2.1.3 saved HTML, JavaScript and stylesheet. It removes only the injected ChatGPT site editor widget from the recovered HTML (the hosting platform adds its own widget); the game markup is retained. Version label updated to 2.1.4.
+Extract this ZIP and upload all files directly to the existing GitHub Pages repository root (replace matching files). Keep any existing sectors/ artwork and unrelated files. Commit changes. Reload the same game URL; saved scores and ships use the same storage keys.
 
-To update the ORIGINAL online project: back it up, apply game.js and style.css to the matching files in the existing site source, and update the original version label in index.html to 2.1.4 (the included index.html is a recovered browser snapshot cleaned for local testing; prefer the original project HTML if available). Keep all existing assets, hosting settings, other files, localStorage keys and origin. Do not replace the entire site with this ZIP. Test and publish using the existing site editor.
+New in iPhone mode: tap FIRE: RIGHT / LEFT in the header to change the superweapon button side. This is remembered in local storage. Auto-firing and touch steering are unchanged.
 
-LOCAL PREVIEW: Extract all files to a folder and open index.html. The original sector artwork (sectors/*.webp) and Neon-Drift.ico were not present in the supplied files. Background gradients remain; the original online assets should be retained, not replaced. Local preview scores are separate from the online game's browser storage.
+New ships: Phantom (45,000 points), Valkyrie (75,000), Eclipse (110,000), Leviathan (10 boss victories). Previous records qualify. Existing six ships and stats retained.
 
-Chromium tests using actual supplied game page (injected site widget omitted):
-Viewport       Old arena height  New arena height
-320 x 568      231px             280px
-375 x 667      342px             376px
-390 x 844      508px             553px
-430 x 932      596px             641px
-1440 x 900 PC: measured header, HUD, progress, status, arena and footer geometry identical; mouse follow from header passed. Mobile synthetic touch test: no touchdown jump, immediate target reversal at edge, secondary pointer ignored, cancellation clears drag. Level 1 target remains 7200. No page JS errors during test. Not tested on physical iPhone/Safari; no live deployment performed.
+Atomic score milestones now occur every 1,334 instead of 1,000 points (~25% fewer opportunities at equal scores); atomic power and other pickups are unchanged.
+
+Graphics: cached hull accents, engine exhaust and light star streaks; extra animated effects disabled in reduced-motion and low graphics modes. Existing performance controls and PC layout preserved.
+
+Original sector art is not included in this source export: retain existing sectors/ artwork.
+
+New app branding: the browser/desktop ICO, iPhone apple-touch-icon, 192px and 512px icons, original logo PNG and relative-path web app manifest are included and linked in index.html. On iPhone, open the game in Safari and use Share > Add to Home Screen. If an old shortcut keeps its old icon, remove only the shortcut and add it again; do not clear browser website data. The manifest does not add offline play.
