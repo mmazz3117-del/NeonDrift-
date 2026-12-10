@@ -549,3 +549,37 @@ html.nd-ios-installed body.mode-iphone header{
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   visibility:hidden;pointer-events:none}
 html.nd-ios-installed body.mode-iphone .brand small{cursor:pointer}
+
+
+/* 2.2.1 — Keep all mobile dialogs inside the same safe region as the game.
+   The title/close control stays outside the independently scrollable content. */
+.panel-close-label{display:none}
+#restart-run{width:100%;min-height:44px;margin-top:9px;padding:8px 12px;color:#ffe3a0;border-color:#7e6945}
+.restart-actions{display:grid;gap:10px;margin-top:12px}
+.restart-actions #cancel-restart{min-height:44px;padding:10px;color:#e7f0ff}
+body.mode-iphone #flight-panel{
+  --panel-top:max(12px,env(safe-area-inset-top,0px));
+  --panel-bottom:max(12px,env(safe-area-inset-bottom,0px));
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  padding:var(--panel-top) max(12px,env(safe-area-inset-right,0px)) var(--panel-bottom) max(12px,env(safe-area-inset-left,0px));
+  background:#080b20;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+body.mode-iphone .flight-dialog{display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden;padding:12px;touch-action:pan-y}
+body.mode-iphone .panel-header{flex:0 0 auto;gap:8px;padding-bottom:8px;border-bottom:1px solid #34435d;background:#18243c}
+body.mode-iphone .panel-header>div{min-width:0}
+body.mode-iphone .panel-header h2{font-size:clamp(18px,5vw,26px);margin:3px 0;line-height:1.12}
+body.mode-iphone .panel-kicker{font-size:10px;letter-spacing:.2px}
+body.mode-iphone #panel-close{flex-shrink:0;min-height:44px;min-width:78px;padding:6px 10px;background:#283b54;color:#eef4ff;font-size:14px;font-weight:700}
+body.mode-iphone .panel-close-label{display:inline}
+body.mode-iphone .panel-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+@media(orientation:portrait){
+  html.nd-ios-installed body.mode-iphone #flight-panel{--panel-top:max(92px,env(safe-area-inset-top,0px))}
+  html.nd-ios-installed.nd-ios-edge body.mode-iphone #flight-panel{--panel-top:max(108px,env(safe-area-inset-top,0px))}
+}
+@media(orientation:landscape) and (max-height:600px){
+  body.mode-iphone .flight-dialog{padding:8px}
+  body.mode-iphone .panel-header h2{font-size:20px}
+  body.mode-iphone #overlay .card:has(#restart-run:not([hidden])) #restart-run{grid-column:2;grid-row:2;margin:0}
+  body.mode-iphone #overlay .card:has(#restart-run:not([hidden])) #message{grid-column:1;grid-row:2}
+}
+#overlay .card:has(#restart-run:not([hidden])) .loadout-buttons{display:none}

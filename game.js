@@ -336,9 +336,20 @@ function showPanel(kind){
   if((kind==='hangar'||kind==='super')&&state!=='ready'&&state!=='over')return;
   if(state==='playing')pause();
   modalKind=kind;$('flight-panel').hidden=false;
-  if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else renderRecords();$('panel-close').focus?.();
+  if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else if(kind==='restart')renderRestart();else renderRecords();
+  $('flight-panel').querySelector('.flight-dialog').scrollTop=0;
+  $('flight-panel').querySelector('.panel-scroll').scrollTop=0;
+  $('panel-close').focus({preventScroll:true});
 }
-function closePanel(){const previous=modalKind;modalKind='';$('flight-panel').hidden=true;$(previous==='hangar'?'hangar':previous==='super'?'super-select':'records').focus?.()}
+function closePanel(restoreFocus=true){const previous=modalKind;modalKind='';$('flight-panel').hidden=true;if(restoreFocus!==false)$(previous==='hangar'?'hangar':previous==='super'?'super-select':previous==='restart'?'restart-run':'records').focus({preventScroll:true})}
+function renderRestart(){
+  $('panel-title').textContent='Start a new game?';
+  $('panel-sub').textContent='Your current flight will end and its score will be saved to Flight records. A new flight starts at Level 1 with three shields. Unlocked ships, achievements and settings stay saved.';
+  $('panel-content').innerHTML='<div class="restart-actions"><button type="button" class="primary" id="confirm-restart">Start new game <span>→</span></button><button type="button" class="hangar-link" id="cancel-restart">Cancel — keep current flight</button></div>';
+}
+function requestRestart(){if(!modalKind&&(state==='paused'||state==='intermission'))showPanel('restart')}
+function restartFlight(){if(modalKind!=='restart'||(state!=='paused'&&state!=='intermission'))return;closePanel(false);finishRun();start();unlockAudio();}
+
 function renderHangar(){
   $('panel-title').textContent='Choose your ship';$('panel-sub').textContent='Unlock fighters with score milestones or boss victories. Select one for your next run.';
   $('panel-content').innerHTML='<div class="ship-grid">'+ships.map(sh=>{
@@ -373,6 +384,8 @@ $('upgrade-choices').addEventListener('click',e=>{const button=e.target.closest(
 $('hangar').addEventListener('click',()=>showPanel('hangar'));$('super-select').addEventListener('click',()=>showPanel('super'));$('super-fire').addEventListener('click',()=>{if(activateSuper())unlockAudio()});
 $('records').addEventListener('click',()=>showPanel('records'));
 $('panel-close').addEventListener('click',closePanel);
+$('restart-run').addEventListener('click',requestRestart);
+$('panel-content').addEventListener('click',e=>{if(e.target.closest('#confirm-restart'))restartFlight();else if(e.target.closest('#cancel-restart'))closePanel()});
 $('flight-panel').addEventListener('click',e=>{if(e.target===$('flight-panel'))closePanel()});
 $('panel-content').addEventListener('click',e=>{const button=e.target.closest('[data-ship]');if(button)selectShip(button.dataset.ship);const weapon=e.target.closest('[data-super]');if(weapon)selectSuper(weapon.dataset.super)});
 $('hangar').textContent='HANGAR · '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase();
@@ -491,7 +504,7 @@ function applyTheme(){const t=theme();document.body.style.setProperty('--space-t
 function atomic(){enemyShots=[];if(boss)bossDamage(Math.max(1,Math.floor(boss.maxHp*.2)));let rocks=0,starsCaught=0;for(const o of objects){if(o.dead)continue;if(o.kind==='rock'){o.dead=true;rocks++}else if(o.kind==='star'){o.dead=true;starsCaught++}else if(o.kind==='invader'){o.dead=true;award('invaders');if(o.variant==='elite')addBonusPoints(120)}}award('rocks',rocks);award('stars',starsCaught);atomicReady=false;atomicPull=6;magnetTime=Math.max(magnetTime,6);blastTime=1;nextAtomicScore=nextAtomicMilestone();burst(x,shipY(),'#ffe87b',32);sfx('atomic');notify('ATOMIC! '+rocks+' ROCKS · '+starsCaught+' STARS')}
 function checkAtomic(){if(!atomicReady&&score>=nextAtomicScore){atomicReady=true;nextAtomicScore=nextAtomicMilestone();notify('ATOMIC UNLOCKED · CATCH A')}if(atomicReady&&!objects.some(o=>!o.dead&&o.kind==='pickup'&&o.type==='atomic'))objects.push({kind:'pickup',type:'atomic',x:Math.max(24,Math.min(w-24,x)),y:-24,r:20,speed:100,angle:0})}
 function finishLevel(){resetCombo();score+=100;runStats.clears++;checkpoint();resetEvents();closeSectorBanner();state='intermission';keys={};dragging=false;activePointer=null;document.body.classList.toggle('intermission',true);$('pause').disabled=true;$('toast').textContent='';toastTime=0;const nextTheme=themes[level%themes.length];overlay('Level '+level+'<br><em>cleared.</em>',(bossDefeated?(boss?.type.name||'Boss')+' defeated · +1,000 bonus\n':'')+Math.floor(score-stageTotalStart).toLocaleString()+' points earned this level · +100 clear bonus included\n'+Math.floor(score).toLocaleString()+' total · '+lives+' shields remaining\nNext: '+nextTheme.name+' · '+nextTheme.hazard,'Start level '+(level+1),'STAGE COMPLETE · CHOOSE AN UPGRADE');prepareUpgrades();audioGate();sfx('level');hud()}
-function nextLevel(){resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
+function nextLevel(){$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
 function notify(text){$('toast').textContent=text;toastTime=1.6}
 function collect(type){
   if(type==='atomic'){atomic();return}sfx('pickup');
@@ -563,10 +576,11 @@ function hud(){
   hudText('power-status',inBonus()?'WORMHOLE BONUS · +100 PER STAR · COMBAT FROZEN':active.join(' · ')||(bossAlive?'AUTO-FIRE ON · STEER UNDER BOSS TO HIT':theme().hazard+' · Catch a gun to auto-fire'));
   hudText('score',Math.floor(score).toLocaleString());hudText('lives',['◇ ◇ ◇','◆ ◇ ◇','◆ ◆ ◇','◆ ◆ ◆'][Math.max(0,Math.min(3,lives))]);hudAttr('lives','aria-label',lives+' shields');
 }
-function start(){resetEvolution();boss=null;bossDefeated=false;enemyShots=[];gunPickups=0;shipTier=0;nextAtomicScore=ATOMIC_INTERVAL;atomicReady=false;atomicPull=blastTime=stageStartScore=stageTotalStart=0;document.body.classList.toggle('intermission',false);level=1;applyTheme();gun='';gunTime=fireTime=shieldTime=slowTime=magnetTime=0;pickupSpawn=1;pickupIndex=0;bullets=[];keys={};dragging=false;activePointer=null;toastTime=0;score=0;lives=3;time=0;spawn=.8;starSpawn=.4;objects=[];particles=[];invuln=0;lastMouseClientX=null;x=target=w/2;state='playing';$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');$('toast').textContent='';openSector();audioGate();hud()}
-function overlay(title,message,button,tag){$('hangar').hidden=state!=='over'&&state!=='ready';$('super-select').hidden=$('hangar').hidden;$('upgrade-area').hidden=true;$('play').disabled=false;$('title').innerHTML=title;$('message').textContent=message;$('play').innerHTML=button+' <span>→</span>';$('eyebrow').textContent=tag;$('overlay').style.display='flex'}
+function start(){$('restart-run').hidden=true;resetEvolution();boss=null;bossDefeated=false;enemyShots=[];gunPickups=0;shipTier=0;nextAtomicScore=ATOMIC_INTERVAL;atomicReady=false;atomicPull=blastTime=stageStartScore=stageTotalStart=0;document.body.classList.toggle('intermission',false);level=1;applyTheme();gun='';gunTime=fireTime=shieldTime=slowTime=magnetTime=0;pickupSpawn=1;pickupIndex=0;bullets=[];keys={};dragging=false;activePointer=null;toastTime=0;score=0;lives=3;time=0;spawn=.8;starSpawn=.4;objects=[];particles=[];invuln=0;lastMouseClientX=null;x=target=w/2;state='playing';$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');$('toast').textContent='';openSector();audioGate();hud()}
+function overlay(title,message,button,tag){$('restart-run').hidden=state!=='paused'&&state!=='intermission';$('hangar').hidden=state!=='over'&&state!=='ready';$('super-select').hidden=$('hangar').hidden;$('upgrade-area').hidden=true;$('play').disabled=false;$('title').innerHTML=title;$('message').textContent=message;$('play').innerHTML=button+' <span>→</span>';$('eyebrow').textContent=tag;$('overlay').style.display='flex'}
 function pause(){if(state==='playing'){closeSectorBanner();state='paused';hudSuper();audioGate();keys={};dragging=false;activePointer=null;lastMouseClientX=null;overlay('Take a<br><em>breather.</em>','Your flight is right where you left it.','Keep flying','FLIGHT PAUSED');$('pause').textContent='▶';$('pause').setAttribute('aria-label','Resume game')}else if(state==='paused'){state='playing';hudSuper();audioGate();$('overlay').style.display='none';$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game')}}
-function end(){closeSectorBanner();state='over';sfx('over');score=Math.floor(score);recordRun();const record=score>best;if(record){best=score;try{localStorage.setItem('neon-drift-best',String(best))}catch{}$('best').textContent=best.toLocaleString()}overlay('Nice<br><em>flight.</em>',score.toLocaleString()+' points · Level '+level+' · '+runStats.bosses+' bosses. '+(record?'A new personal best!':'Your next best run is one tap away.'),'Play again',record?'NEW PERSONAL BEST':'FLIGHT COMPLETE');$('pause').disabled=true;hud()}
+function finishRun(){score=Math.floor(score);recordRun();const record=score>best;if(record){best=score;try{localStorage.setItem('neon-drift-best',String(best))}catch{}$('best').textContent=best.toLocaleString()}return record}
+function end(){closeSectorBanner();state='over';sfx('over');const record=finishRun();overlay('Nice<br><em>flight.</em>',score.toLocaleString()+' points · Level '+level+' · '+runStats.bosses+' bosses. '+(record?'A new personal best!':'Your next best run is one tap away.'),'Play again',record?'NEW PERSONAL BEST':'FLIGHT COMPLETE');$('pause').disabled=true;hud()}
 $('play').addEventListener('click',()=>{if(modalKind||state==='intermission'&&!selectedUpgrade)return;state==='intermission'?nextLevel():state==='paused'?pause():start();const needsWarp=sectorWarp>0&&(!audioCtx||audioCtx.state!=='running');unlockAudio();if(needsWarp)sfx('warp')});$('pause').addEventListener('click',()=>{pause();if(state==='playing')unlockAudio()});
 // Pointer events touch only a number: no forced style calculation or layout read.
 function mouseTarget(clientX){return Math.max(18,Math.min(w-18,clientX-canvasLeft))}
@@ -734,12 +748,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.2.0 · CLEAR VIEW';
+if(versionLabel)versionLabel.textContent='V2.2.1 · FLIGHT CONTROL';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.2.0';
+const APP_VERSION='2.2.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
