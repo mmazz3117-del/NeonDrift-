@@ -1,8 +1,8 @@
-NEON DRIFT 2.1.5 — FLEET EXPANSION
+NEON DRIFT 2.1.7 — MOBILE FIT
 
 Extract this ZIP and upload all files directly to the existing GitHub Pages repository root (replace matching files). Keep any existing sectors/ artwork and unrelated files. Commit changes. Reload the same game URL; saved scores and ships use the same storage keys.
 
-New in iPhone mode: tap FIRE: RIGHT / LEFT in the header to change the superweapon button side. This is remembered in local storage. Auto-firing and touch steering are unchanged.
+New in iPhone mode: tap FIRE: LEFT / RIGHT in the header to change the superweapon button side. Left is now the default for players without a saved preference. Explicit left/right preferences are remembered in local storage. Auto-firing and touch steering are unchanged.
 
 New ships: Phantom (45,000 points), Valkyrie (75,000), Eclipse (110,000), Leviathan (10 boss victories). Previous records qualify. Existing six ships and stats retained.
 
@@ -13,3 +13,5 @@ Graphics: cached hull accents, engine exhaust and light star streaks; extra anim
 Original sector art is not included in this source export: retain existing sectors/ artwork.
 
 New app branding: the browser/desktop ICO, iPhone apple-touch-icon, 192px and 512px icons, original logo PNG and relative-path web app manifest are included and linked in index.html. On iPhone, open the game in Safari and use Share > Add to Home Screen. If an old shortcut keeps its old icon, remove only the shortcut and add it again; do not clear browser website data. The manifest does not add offline play.
+
+2.1.7: mobile viewport measurement and single bottom safe-area allocation; dedicated iPhone mode only. The installed app checks version.json on open/resume and periodically while at the launch/game-over screen; it never reloads an active/paused run. Upload version.json alongside index.html, game.js and style.css. The older app cannot use the new update checker until it loads this version once. If it remains on an older version, verify the live GitHub Pages URL in Safari, close the home-screen app via the app switcher and reopen. Do not erase browser/site data, as scores and preferences are stored locally. Left is the default for fresh installs, and saved explicit preferences are retained. Tap FIRE: RIGHT to move it to the left.

@@ -8,8 +8,8 @@ let mode='iphone',activePointer=null,dragStart=0,shipStart=0,canvasLeft=0,lastMo
 let lastTouchClientX=null;
 const TOUCH_GAIN=1.15;
 // Mobile fire placement is independent of steering and saved across launches.
-let fireSide='right';
-try{if(localStorage.getItem('neon-drift-fire-side')==='left')fireSide='left'}catch{}
+let fireSide='left';
+try{const savedSide=localStorage.getItem('neon-drift-fire-side');if(savedSide==='right'||savedSide==='left')fireSide=savedSide}catch{}
 function fireSideUI(){
   document.body.classList.toggle('fire-left',fireSide==='left');
   const b=$('fire-side');b.textContent='FIRE: '+fireSide.toUpperCase();
@@ -734,4 +734,63 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.1.5 · FLEET EXPANSION';
+if(versionLabel)versionLabel.textContent='V2.1.7 · MOBILE FIT';
+
+
+// Mobile Fit: iOS standalone apps can report a viewport shorter than the
+// edge-to-edge display when the translucent status bar is enabled. Measure
+// on viewport changes, never in the game loop or touch event handler.
+const APP_VERSION='2.1.7';
+const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+let lastMobileHeight=0,viewportQueued=false;
+function measureMobileViewport(){
+  viewportQueued=false;
+  if(mode!=='iphone')return;
+  const vv=window.visualViewport;
+  let height=Math.round(vv&&Math.abs(vv.scale-1)<.02?vv.height:window.innerHeight);
+  // The installed iPhone app uses a translucent status bar. Its screen is
+  // available edge-to-edge. Recover a small missing bar-sized region only
+  // when the app fills the phone width, is in portrait, and is not zoomed.
+  if(standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent)&&screen.height>screen.width&&
+     Math.abs(screen.width-window.innerWidth)<=2&&(!vv||Math.abs(vv.scale-1)<.02)&&
+     screen.height>=height&&screen.height-height<=100){height=screen.height;}
+  if(height>0&&height!==lastMobileHeight){
+    lastMobileHeight=height;
+    document.documentElement.style.setProperty('--mobile-viewport-height',height+'px');
+  }
+}
+function queueViewport(){if(!viewportQueued){viewportQueued=true;requestAnimationFrame(measureMobileViewport)}}
+window.addEventListener('resize',queueViewport,{passive:true});
+window.addEventListener('orientationchange',queueViewport,{passive:true});
+window.addEventListener('pageshow',queueViewport);
+window.visualViewport?.addEventListener('resize',queueViewport,{passive:true});
+$('mode-iphone').addEventListener('click',queueViewport);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueViewport()});
+queueViewport();
+
+// Check the published version when an installed app is opened or resumed.
+// Never reload an active/paused run or discard a menu selection. A cache-
+// busting page URL is used at most once per advertised newer version.
+let updateChecking=false,updateLastCheck=0;
+async function checkForAppUpdate(){
+  if(mode!=='iphone'||!standaloneApp()||document.hidden||updateChecking||Date.now()-updateLastCheck<10000)return;
+  if(state!=='ready'&&state!=='over')return;
+  if(modalKind)return;
+  updateLastCheck=Date.now();updateChecking=true;
+  try{
+    const url=new URL('version.json',location.href);url.searchParams.set('_',String(Date.now()));
+    const response=await fetch(url,{cache:'no-store'});if(!response.ok)return;
+    const {version}=await response.json();
+    if(typeof version!=='string'||!/^\d+\.\d+\.\d+$/.test(version))return;
+    const a=APP_VERSION.split('.').map(Number),b=version.split('.').map(Number);
+    const diff=b.findIndex((n,i)=>n!==a[i]);
+    if(diff<0||b[diff]<a[diff]||document.hidden||(state!=='ready'&&state!=='over')||modalKind)return;
+    const page=new URL(location.href);if(page.searchParams.get('ndv')===version)return;
+    page.searchParams.set('ndv',version);location.replace(page.href);
+  }catch{}finally{updateChecking=false}
+}
+window.addEventListener('pageshow',checkForAppUpdate);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForAppUpdate()});
+// Also check at the end of a run if the app stayed open through a deployment.
+setInterval(checkForAppUpdate,60000);
+checkForAppUpdate();

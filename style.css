@@ -445,3 +445,14 @@ body.mode-iphone.fire-left #super-fire{grid-column:1;grid-row:1}
 body.mode-iphone.fire-left .combo-block{grid-column:2;grid-row:1}
 body.mode-iphone.fire-left .super-block{grid-column:3;grid-row:1}
 @media(max-width:370px){body.mode-iphone #mode-hint{display:none}}
+
+/* 2.1.7 — Mobile Fit. Only the dedicated iPhone layout is affected. */
+body.mode-iphone main{
+  height:100dvh;
+  height:var(--mobile-viewport-height,100dvh);
+  padding-bottom:max(6px,env(safe-area-inset-bottom));
+}
+/* Apply the bottom safe area once, outside the steering controls. */
+body.mode-iphone .flight-footer #thumb{
+  padding-bottom:5px;
+}
