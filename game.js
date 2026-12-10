@@ -172,11 +172,11 @@ const upgrades=[
   {id:'repair',icon:'♥',name:'Field repair',desc:'Restore one lost shield',cap:99}
 ];
 const superWeapons=[
- {id:'quantum',name:'Quantum Beam',short:'QUANTUM',icon:'✷',color:'#69e8ff',duration:3.5,desc:'Sweep a broad, continuous energy beam across meteors, enemy fighters and boss weapons.'},
- {id:'emp',name:'EMP Blast',short:'EMP',icon:'◎',color:'#ae9fff',duration:5,desc:'Clear hostile fire instantly, disable enemy and boss attacks, and slow the field for five seconds.'},
- {id:'armada',name:'Drone Armada',short:'ARMADA',icon:'✦',color:'#b7ff91',duration:7,desc:'Command five escort drones that launch guided fire alongside your normal weapon for seven seconds.'},
- {id:'vortex',name:'Singularity Vortex',short:'VORTEX',icon:'◉',color:'#cb91ff',duration:6,desc:'A 6-second black hole pulls meteors, fighters and enemy fire from the entire battlefield. The final collapse clears remaining hazards and damages the boss.'},
- {id:'phoenix',name:'Phoenix Protocol',short:'PHOENIX',icon:'✹',color:'#ffad63',duration:8,desc:'Ignite an energy shield around your ship. Become invulnerable and destroy nearby hazards and hostile shots on contact.'}
+ {id:'quantum',recharge:{easy:1,medium:1.4,hard:1.9},name:'Quantum Beam',short:'QUANTUM',icon:'✷',color:'#69e8ff',duration:3.5,desc:'Sweep a broad, continuous energy beam across meteors, enemy fighters and boss weapons.'},
+ {id:'emp',recharge:{easy:1.15,medium:1.55,hard:2.1},name:'EMP Blast',short:'EMP',icon:'◎',color:'#ae9fff',duration:5,desc:'Clear hostile fire instantly, disable enemy and boss attacks, and slow the field for five seconds.'},
+ {id:'armada',recharge:{easy:1.2,medium:1.7,hard:2.3},name:'Drone Armada',short:'ARMADA',icon:'✦',color:'#b7ff91',duration:7,desc:'Command five escort drones that launch guided fire alongside your normal weapon for seven seconds.'},
+ {id:'vortex',recharge:{easy:1.5,medium:2.25,hard:3},name:'Singularity Vortex',short:'VORTEX',icon:'◉',color:'#cb91ff',duration:6,desc:'A 6-second black hole pulls meteors, fighters and enemy fire from the entire battlefield. The final collapse clears remaining hazards and damages the boss.'},
+ {id:'phoenix',recharge:{easy:1.4,medium:2,hard:2.7},name:'Phoenix Protocol',short:'PHOENIX',icon:'✹',color:'#ffad63',duration:8,desc:'Ignite an energy shield around your ship. Become invulnerable and destroy nearby hazards and hostile shots on contact.'}
 ];
 const flightModes={
  classic:{name:'Classic',icon:'✧',goal:1,lives:3,desc:'The original campaign. Full-length levels, three shields and a boss every five levels.'},
@@ -184,11 +184,11 @@ const flightModes={
  iron:{name:'Iron Flight',icon:'⬡',goal:1,lives:1,desc:'One life. Full-length campaign, temporary shield pickups still work, but field repairs are unavailable.'},
  survival:{name:'Survival',icon:'∞',goal:1,lives:3,desc:'Endless 45-second combat waves, automatic upgrades and a boss every fifth wave. Survive as long as you can.'}
 };
-// Difficulty is independent of the game mode. Easy is the unchanged legacy balance.
+// Difficulty is independent of the game mode. Easy retains legacy enemy and pickup balance.
 const difficulties={
- easy:{name:'Easy',icon:'◇',score:1,speed:1,spawn:1,shotSpeed:1,fire:1,bossHp:1,pickup:5,atomic:1334,duration:1,wing:1,desc:'1× score · Original gameplay. Full power-up availability and standard enemies.'},
- medium:{name:'Medium',icon:'◈',score:1.5,speed:1.12,spawn:.90,shotSpeed:1.15,fire:.87,bossHp:1.20,pickup:6.5,atomic:2000,duration:.90,wing:1.20,desc:'1.5× score · Faster enemies, tougher bosses, and fewer pickups.'},
- hard:{name:'Hard',icon:'✦',score:2,speed:1.25,spawn:.80,shotSpeed:1.30,fire:.75,bossHp:1.40,pickup:8,atomic:3000,duration:.80,wing:1.45,desc:'2× score · Intense enemy fire, stronger bosses, scarce power-ups.'}
+ easy:{name:'Easy',icon:'◇',score:1,speed:1,spawn:1,shotSpeed:1,fire:1,bossHp:1,pickup:5,atomic:1334,duration:1,wing:1,desc:'1× score · Standard enemies and pickups. Some stronger superweapons recharge more slowly.'},
+ medium:{name:'Medium',icon:'◈',score:1.5,speed:1.12,spawn:.90,shotSpeed:1.15,fire:.87,bossHp:1.20,pickup:6.5,atomic:2000,duration:.90,wing:1.20,desc:'1.5× score · Faster enemies, tougher bosses, fewer pickups and slower superweapon recharge.'},
+ hard:{name:'Hard',icon:'✦',score:2,speed:1.25,spawn:.80,shotSpeed:1.30,fire:.75,bossHp:1.40,pickup:8,atomic:3000,duration:.80,wing:1.45,desc:'2× score · Intense enemy fire, stronger bosses, scarce pickups and longest superweapon recharge.'}
 };
 let difficulty='easy',recordDifficulty='easy';
 const tuning=()=>difficulties[difficulty];
@@ -287,7 +287,8 @@ let portalCountdown=36,portalUsed=false,portalTries=0,bonusTime=0,bonusSpawn=0,b
 const inBonus=()=>savedFlight!==null;
 function comboMultiplier(n=comboCount){return n>=25?3:n>=10?2:n>=5?1.5:1}
 function resetCombo(){comboCount=comboTime=0}
-function chargeSuper(amount){if(superTime>0||inBonus())return;const prev=superCharge;superCharge=Math.min(100,superCharge+amount*(1+(activeShip.charge||0)+.10*(runUpgrades.reactor||0)));if(prev<100&&superCharge>=100){notify('SUPERWEAPON READY · '+(mode==='pc'?'SPACE':'TAP FIRE'));sfx('charged')}}
+const superRechargeCost=(weapon=superChoice,diff=difficulty)=>weapon.recharge[diff];
+function chargeSuper(amount){if(superTime>0||inBonus())return;const prev=superCharge;superCharge=Math.min(100,superCharge+amount*(1+(activeShip.charge||0)+.10*(runUpgrades.reactor||0))/superRechargeCost());if(prev<100&&superCharge>=100){notify('SUPERWEAPON READY · '+(mode==='pc'?'SPACE':'TAP FIRE'));sfx('charged')}}
 function resetCombat(){superChoice=superWeapons.find(a=>a.id===profile.superChoice)||superWeapons[0];superCharge=superTime=superFireClock=0;vortexFlash=0;resetCombo();runPeakCombo=0;savedFlight=null;bonusTime=bonusScore=bonusCaught=0;document.body.classList.toggle('wormhole-active',false);resetPortal()}
 function resetPortal(){portalCountdown=36+Math.random()*15;portalUsed=false;portalTries=0}
 function superEnabled(){return state==='playing'&&!modalKind&&!inBonus()&&superCharge>=100&&superTime<=0}
@@ -577,8 +578,8 @@ function selectShip(id){
   profile.selected=id;persistProfile();$('hangar').textContent='HANGAR · '+ship.name.toUpperCase();if(modalKind==='setup')refreshSetup();else renderHangar();
 }
 function renderSuper(){
-  $('panel-title').textContent='Superweapon loadout';$('panel-sub').textContent='Choose one superweapon for your next flight. Destroy enemies and collect stars to charge it. All five are available now.';
-  $('panel-content').innerHTML='<div class="super-grid">'+superWeapons.map(a=>'<button type="button" class="super-choice'+(profile.superChoice===a.id?' selected':'')+'" data-super="'+a.id+'" aria-pressed="'+(profile.superChoice===a.id)+'" style="--weapon-color:'+a.color+'"><span class="weapon-icon">'+a.icon+'</span><strong>'+a.name+'</strong><small>'+a.desc+'</small><span class="weapon-duration">'+a.duration+' SECONDS · '+(profile.superChoice===a.id?'SELECTED ✓':'SELECT')+'</span></button>').join('')+'</div>';
+  $('panel-title').textContent='Superweapon loadout';$('panel-sub').textContent='Choose one superweapon. Destroy enemies and collect stars to charge it. Recharge effort shown for your selected difficulty: '+tuning().name+'. Higher effort means more combat to reach 100%.';
+  $('panel-content').innerHTML='<div class="super-grid">'+superWeapons.map(a=>'<button type="button" class="super-choice'+(profile.superChoice===a.id?' selected':'')+'" data-super="'+a.id+'" aria-pressed="'+(profile.superChoice===a.id)+'" style="--weapon-color:'+a.color+'"><span class="weapon-icon">'+a.icon+'</span><strong>'+a.name+'</strong><small>'+a.desc+'</small><span class="weapon-duration">'+a.duration+'s ACTIVE · '+superRechargeCost(a)+'× CHARGE EFFORT · '+(profile.superChoice===a.id?'SELECTED ✓':'SELECT')+'</span></button>').join('')+'</div>';
 }
 function selectSuper(id){const a=superWeapons.find(v=>v.id===id);if(!a||(modalKind!=='super'&&!(modalKind==='setup'&&setupStep===3)))return;profile.superChoice=id;superChoice=a;persistProfile();updateSuperMenu();if(modalKind==='setup')refreshSetup();else renderSuper();hudSuper()}
 function updateSuperMenu(){$('super-select').textContent='SUPER · '+superChoice.short}
@@ -622,7 +623,7 @@ function renderSetup(){
   $('panel-kicker').textContent='PREFLIGHT / STEP '+(setupStep+1)+' OF '+setupSteps.length;
   const stepBar='<div class="setup-progress" aria-label="Setup progress">'+setupSteps.map((name,i)=>'<span class="'+(i===setupStep?'current':i<setupStep?'complete':'')+'" '+(i===setupStep?'aria-current="step"':'')+'><b>'+(i<setupStep?'✓':i+1)+'</b><small>'+name+'</small></span>').join('')+'</div>';
   if(setupStep===0){
-    $('panel-title').textContent='Choose difficulty';$('panel-sub').textContent='Easy is the original game. Medium and Hard earn 1.5× and 2× points. Sector goals and Atomic charge use points before the difficulty bonus.';
+    $('panel-title').textContent='Choose difficulty';$('panel-sub').textContent='Easy retains the original enemy and pickup balance. Medium and Hard earn 1.5× and 2× points but have slower superweapon recharge. Sector goals and Atomic charge use points before the difficulty bonus.';
     $('panel-content').innerHTML='<div class="challenge-grid setup-difficulties">'+Object.entries(difficulties).map(([id,d])=>'<button type="button" class="challenge-choice'+(difficulty===id?' selected':'')+'" data-difficulty="'+id+'" aria-pressed="'+(difficulty===id)+'"><span>'+d.icon+'</span><div><strong>'+d.name+'</strong><small>'+d.desc+'</small><b>'+(difficulty===id?'SELECTED ✓':'SELECT')+'</b></div></button>').join('')+'</div>';
   }else if(setupStep===1){
     $('panel-title').textContent='Choose game mode';$('panel-sub').textContent='Select a campaign or challenge. Difficulty: '+tuning().name+'.';
@@ -632,7 +633,7 @@ function renderSetup(){
   else{
     $('panel-title').textContent='Ready for launch';$('panel-sub').textContent='Review your flight configuration. Launch only when you are ready.';
     const item=(i,label,value)=>'<button type="button" class="command-tile setup-review-tile" data-setup-edit="'+i+'"><span><small>'+label+'</small><strong>'+value+'</strong></span><span>Edit ›</span></button>';
-    $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(sh)+'</div><div><small>FLIGHT CONFIGURATION</small><strong>'+sh.name+' · MK '+sh.mark+'</strong><span>'+paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0]+'</span></div></div><div class="command-grid">'+item(0,'Difficulty',tuning().name+' · '+tuning().score+'× score')+item(1,'Game mode',flightModes[flightMode].name)+item(2,'Fighter',sh.name)+item(3,'Superweapon',weapon.name)+'</div><p class="setup-note">Starting shields: '+maxLives()+' · Records tracked separately for '+flightModes[flightMode].name+' / '+tuning().name+'.</p><div class="mission-brief"><strong>FIRST MISSION · '+alienFactions[0].name.toUpperCase()+'</strong><span>'+alienFactions[0].brief+' Target: '+alienFactions[0].commander+' (Level 5).</span></div>';
+    $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(sh)+'</div><div><small>FLIGHT CONFIGURATION</small><strong>'+sh.name+' · MK '+sh.mark+'</strong><span>'+paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0]+'</span></div></div><div class="command-grid">'+item(0,'Difficulty',tuning().name+' · '+tuning().score+'× score')+item(1,'Game mode',flightModes[flightMode].name)+item(2,'Fighter',sh.name)+item(3,'Superweapon',weapon.name+' · '+superRechargeCost(weapon)+'× charge effort')+'</div><p class="setup-note">Starting shields: '+maxLives()+' · Records tracked separately for '+flightModes[flightMode].name+' / '+tuning().name+'.</p><div class="mission-brief"><strong>FIRST MISSION · '+alienFactions[0].name.toUpperCase()+'</strong><span>'+alienFactions[0].brief+' Target: '+alienFactions[0].commander+' (Level 5).</span></div>';
   }
   $('panel-content').innerHTML=stepBar+$('panel-content').innerHTML;
   $('setup-back').textContent=setupStep===0?'Cancel':'← Back';
@@ -1201,12 +1202,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.3.7 · POWER REWARDS';
+if(versionLabel)versionLabel.textContent='V2.3.8 · REACTOR BALANCE';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.3.7';
+const APP_VERSION='2.3.8';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);

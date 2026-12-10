@@ -1,3 +1,7 @@
+NEON DRIFT 2.3.8 — REACTOR BALANCE
+
+Superweapon recharge effort varies by weapon and difficulty. Relative to v2.3.7, Easy/Medium/Hard charge requirements: Quantum 1/1.4/1.9x, EMP 1.15/1.55/2.1x, Armada 1.2/1.7/2.3x, Vortex 1.5/2.25/3x, Phoenix 1.4/2/2.7x. Charge meter remains 0–100%; each award is divided by this cost, after existing ship and Reactor Tuning bonuses. No fixed time cooldown; actual recharge depends on combat. Active duration, power, score, atomic thresholds, layouts, unlocks and saves are unchanged. Preflight and Superweapon selection show the selected difficulty’s charge effort. Upload all 11 files to the same GitHub Pages root and retain existing sector art.
+
 NEON DRIFT 2.3.7 — POWER REWARDS
 
 Easy earns 1x, Medium 1.5x, Hard 2x on every score award, including combat combos, double-points events, time, bosses, bonus stages and sector rewards. Difficulty bonuses count toward ship unlocks and records, but not sector progression or Atomic charging. Atomic retains its pre-difficulty score thresholds and immediately banks every live star in the field before clearing hazards; the award is visible in the toast and Atomic timer. Existing saves and previous leaderboard scores are retained unchanged (old Medium/Hard scores are not retroactively multiplied). Upload all 11 files, keeping sector art.
