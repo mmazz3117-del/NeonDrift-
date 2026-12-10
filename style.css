@@ -595,3 +595,11 @@ body.mode-iphone .panel-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;oversc
 .challenge-choice strong{font-size:17px;color:#99f2e6}.challenge-choice small{font-size:14px;line-height:1.4;margin:6px 0;color:#c7d7e9}.challenge-choice b{font:800 11px ui-monospace,monospace;color:#ffe3a0}
 @media(max-width:520px){.loadout-buttons{gap:5px}.loadout-buttons .hangar-link{font-size:clamp(9px,2.6vw,12px);padding-left:3px;padding-right:3px}}
 @media(orientation:landscape) and (max-height:600px){body.mode-iphone #overlay .loadout-buttons .hangar-link{font-size:10px;padding:3px 2px}}
+
+/* 2.2.4: customization lives inside the existing safe-area Hangar dialog. */
+.custom-open{width:100%;margin:8px 0 12px;min-height:44px;color:#99f2e6;white-space:normal}
+.custom-preview{display:flex;align-items:center;flex-direction:column;gap:6px;padding:16px 8px;background:#0c1629;border:1px solid #405875;border-radius:12px;text-align:center;color:#d8eaff}
+.custom-preview small{color:#b8cce4;font-size:12px}.custom-preview-ship{position:relative;display:grid;place-items:center;width:110px;height:94px;border:2px solid var(--aura);border-radius:50%}.custom-preview-ship .mini-ship{width:72px;height:62px;margin:0;filter:drop-shadow(0 0 6px var(--paint))}.custom-preview-ship::after{content:'';position:absolute;left:48%;top:72%;width:5px;height:17px;background:linear-gradient(var(--trail),transparent);border-radius:3px}.custom-preview-ship.no-trail::after{display:none}
+.cosmetic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px}.cosmetic-choice{min-height:46px;padding:8px;display:flex;gap:6px;align-items:center;text-align:left;background:#111b31;color:#dce8f9;border:1px solid #354968;border-radius:8px;font-size:12px}.cosmetic-choice.selected{background:#18343f;border-color:#99f2e6;color:#b6fff2}.cosmetic-choice i{width:16px;height:16px;flex:0 0 16px;background:var(--swatch);border:1px solid #ffffff44;border-radius:50%}.cosmetic-choice span{flex:1;min-width:0}
+
+.custom-preview-ship.aura-orbit{border-style:double;border-width:5px;transform:rotate(-8deg)}.custom-preview-ship.aura-grid{border-radius:22%;border-style:dashed}.custom-preview-ship.aura-spark{border-style:dotted;box-shadow:0 0 12px var(--aura)}
