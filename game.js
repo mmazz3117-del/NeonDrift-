@@ -734,30 +734,37 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.1.7 · MOBILE FIT';
+if(versionLabel)versionLabel.textContent='V2.1.8 · MOBILE FIT';
 
 
-// Mobile Fit: iOS standalone apps can report a viewport shorter than the
-// edge-to-edge display when the translucent status bar is enabled. Measure
-// on viewport changes, never in the game loop or touch event handler.
-const APP_VERSION='2.1.7';
+// Mobile Fit: respect the reported usable viewport, not physical screen height.
+// Some installed iOS apps already reserve status-bar space outside the page.
+const APP_VERSION='2.1.8';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 let lastMobileHeight=0,viewportQueued=false;
 function measureMobileViewport(){
   viewportQueued=false;
   if(mode!=='iphone')return;
-  const vv=window.visualViewport;
-  let height=Math.round(vv&&Math.abs(vv.scale-1)<.02?vv.height:window.innerHeight);
-  // The installed iPhone app uses a translucent status bar. Its screen is
-  // available edge-to-edge. Recover a small missing bar-sized region only
-  // when the app fills the phone width, is in portrait, and is not zoomed.
-  if(standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent)&&screen.height>screen.width&&
-     Math.abs(screen.width-window.innerWidth)<=2&&(!vv||Math.abs(vv.scale-1)<.02)&&
-     screen.height>=height&&screen.height-height<=100){height=screen.height;}
-  if(height>0&&height!==lastMobileHeight){
+  const vv=window.visualViewport,root=document.documentElement;
+  const unzoomed=!vv||Math.abs(vv.scale-1)<.02;
+  if(!unzoomed)return;
+  // Never expand beyond the smaller of the real visual and layout viewports.
+  const height=Math.floor(Math.min(window.innerHeight,vv?.height||window.innerHeight));
+  if(height<=0)return;
+  if(height!==lastMobileHeight){
     lastMobileHeight=height;
-    document.documentElement.style.setProperty('--mobile-viewport-height',height+'px');
+    root.style.setProperty('--mobile-viewport-height',height+'px');
   }
+  // If iOS already excluded a status-bar-sized strip, don't reserve it twice.
+  // Read insets only on viewport changes, never during steering or animation.
+  const isPhone=standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent)&&screen.height>screen.width&&Math.abs(screen.width-window.innerWidth)<=2;
+  const topInset=parseFloat(getComputedStyle(root).getPropertyValue('--nd-safe-top-px'))||0;
+  const bottomInset=parseFloat(getComputedStyle(root).getPropertyValue('--nd-safe-bottom-px'))||0;
+  const missing=isPhone?Math.max(0,screen.height-height):0;
+  const reservedTop=isPhone&&topInset>0&&missing>=topInset-3&&missing<=topInset+bottomInset+8?Math.min(topInset,missing):0;
+  const reservedBottom=reservedTop>0&&missing>=topInset+bottomInset-3?Math.min(bottomInset,Math.max(0,missing-topInset)):0;
+  root.style.setProperty('--mobile-reserved-top',reservedTop+'px');
+  root.style.setProperty('--mobile-reserved-bottom',reservedBottom+'px');
 }
 function queueViewport(){if(!viewportQueued){viewportQueued=true;requestAnimationFrame(measureMobileViewport)}}
 window.addEventListener('resize',queueViewport,{passive:true});

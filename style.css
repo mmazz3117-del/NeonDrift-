@@ -446,13 +446,18 @@ body.mode-iphone.fire-left .combo-block{grid-column:2;grid-row:1}
 body.mode-iphone.fire-left .super-block{grid-column:3;grid-row:1}
 @media(max-width:370px){body.mode-iphone #mode-hint{display:none}}
 
-/* 2.1.7 — Mobile Fit. Only the dedicated iPhone layout is affected. */
+/* 2.1.8 — fit inside the actual iPhone viewport; apply each safe area once. */
+@property --nd-safe-top-px { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --nd-safe-bottom-px { syntax: '<length>'; inherits: true; initial-value: 0px; }
+:root{--nd-safe-top-px:env(safe-area-inset-top,0px);--nd-safe-bottom-px:env(safe-area-inset-bottom,0px)}
 body.mode-iphone main{
   height:100dvh;
   height:var(--mobile-viewport-height,100dvh);
-  padding-bottom:max(6px,env(safe-area-inset-bottom));
+  max-height:var(--mobile-viewport-height,100dvh);
+  margin:0 auto;
+  padding-top:max(4px,calc(env(safe-area-inset-top,0px) - var(--mobile-reserved-top,0px)));
+  padding-bottom:max(6px,calc(env(safe-area-inset-bottom,0px) - var(--mobile-reserved-bottom,0px)));
 }
-/* Apply the bottom safe area once, outside the steering controls. */
-body.mode-iphone .flight-footer #thumb{
-  padding-bottom:5px;
-}
+body.mode-iphone .flight-footer #thumb{padding-bottom:5px;flex-shrink:0}
+/* The selected fire-side button uses dark text on its light background. */
+body.mode-iphone #fire-side[aria-pressed=true]{color:#102b36}
