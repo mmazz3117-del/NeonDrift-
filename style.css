@@ -1,0 +1,436 @@
+:root{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#eef4ff;background:#080b20;color-scheme:dark}*{box-sizing:border-box}body{margin:0;overflow:hidden;overscroll-behavior:none}main{height:100svh;height:100dvh;max-width:600px;margin:auto;display:flex;flex-direction:column;padding: max(14px,env(safe-area-inset-top)) 18px max(12px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 70% 50%,#16113888,transparent 70%)}header{display:flex;align-items:center;justify-content:space-between;padding:0 2px 14px;flex-shrink:0}.brand{font-size:19px;letter-spacing:3px;font-weight:850}.brand span{color:#7de9e7}.brand small{display:block;font-size:8px;letter-spacing:2px;color:#8993b5;margin-top:5px}button{font:inherit;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #ffe183;outline-offset:4px}#pause{width:46px;height:46px;background:#1a2038;border:1px solid #303953;border-radius:15px;font-size:22px;color:#dbe9ff}#pause:disabled{opacity:.35}.hud{display:flex;justify-content:space-between;align-items:center;padding:15px 5px 18px;flex-shrink:0;border-top:1px solid #252b43}.hud label{display:block;color:#8993b5;letter-spacing:1.7px;font-size:8px;font-weight:700;margin-bottom:6px}.hud strong{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600}.hud .record{text-align:center}.hud .record strong{font-size:19px;color:#ffe6a6}.hud>div:last-child{text-align:right}#lives{font-size:16px;letter-spacing:2px;color:#80ede3}#arena{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid #29304a;border-radius:25px;background:linear-gradient(#0c112b,#11142e 65%,#15233a);touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block;width:100%;height:100%;touch-action:none}#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#080b2033,#080b2088);padding:20px}.card{text-align:center;width:100%;max-width:320px}.eyebrow{color:#91a0c1;font-size:9px;letter-spacing:2.2px;font-weight:700}.ship-icon{font-size:56px;color:#93f7eb;line-height:1;margin:20px 0 12px;text-shadow:0 0 30px #69dddb88}h1{font-size:58px;line-height:.98;letter-spacing:-3px;margin:0 0 18px;font-weight:750}h1 em{font-style:normal;color:#91eee6}p{font-size:14px;line-height:1.7;color:#b6c2df;margin:0 0 24px}.primary{display:flex;justify-content:space-between;align-items:center;width:100%;padding:19px 23px;border-radius:16px;background:#99f2e6;color:#0d2631;font-size:17px;font-weight:750;box-shadow:0 5px 35px #56ead71a}.primary span{font-size:23px}#hint{font-size:7px;letter-spacing:1px;color:#8993b5;margin-top:19px}footer{text-align:center;padding:14px 0 0;font-size:9px;font-weight:650;letter-spacing:2px;color:#8294b6;flex-shrink:0}.desktop{display:none;letter-spacing:0;font-weight:400;margin-left:10px}#toast{position:absolute;top:20%;width:100%;text-align:center;font-weight:700;color:#ffe6a6;pointer-events:none;font-size:20px}@media(pointer:fine){.desktop{display:inline}}@media(max-height:650px){h1{font-size:44px}.ship-icon{margin:8px;font-size:35px}.hud{padding:8px 5px 10px}header{padding-bottom:8px}p{margin-bottom:14px}.eyebrow{font-size:8px}#hint{margin-top:10px}}
+
+/* The entire lower region, including the former dead footer, is a steering surface. */
+main{padding: max(10px,env(safe-area-inset-top)) 12px 0}header{padding-bottom:8px}.hud{padding:9px 5px 10px}.hud strong{font-size:20px}.brand{font-size:18px}.wave{display:flex;align-items:center;gap:10px;font-size:9px;letter-spacing:1px;color:#9decdf;padding:0 5px 7px;flex-shrink:0}.track{height:3px;flex:1;background:#27324b;border-radius:9px;overflow:hidden}#progress{height:100%;width:0;background:#9decdf}#next{width:25px;text-align:right;color:#879abc}#power-status{font-size:9px;color:#ffe3a0;min-height:25px;line-height:13px;text-align:center;padding:0 2px 7px;flex-shrink:0}#controls{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 -12px}#arena{margin:0 10px;border-radius:23px 23px 13px 13px}#thumb{position:relative;display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:66px;padding:14px 8px max(16px,env(safe-area-inset-bottom));color:#b0c4d9;touch-action:none;background:linear-gradient(#0d162c,#111d30);border-top:1px solid #33475a;border-radius:14px 14px 0 0;letter-spacing:1.4px;font-size:9px}#thumb small{font-size:7px;letter-spacing:1px;color:#798eaa}#thumb:active{background:#183b47}#hint{line-height:1.8}.ship-icon{margin:12px 0}h1{font-size:50px}.card p{font-size:13px}.primary{padding:16px 20px}@media(max-height:650px){.ship-icon{display:none}h1{font-size:34px;margin:10px 0}#hint{font-size:6px;margin-top:6px}p{font-size:11px!important;margin-bottom:10px}.primary{padding:12px 16px}#thumb{min-height:58px;padding-top:10px}.hud{padding:5px}.hud label{margin-bottom:2px}.brand small{margin-top:2px}#pause{width:40px;height:40px}.eyebrow{font-size:7px}}
+
+.header-actions{display:flex;align-items:center;gap:8px}#sound{min-height:44px;padding:0 10px;border-radius:14px;background:#1a2038;border:1px solid #303953;color:#a4eadf;font-size:9px;letter-spacing:1px;font-weight:700}.mouse-copy{display:none}#thumb small .touch-copy{display:inline}body.mode-pc .touch-copy,body.mode-pc #thumb small .touch-copy{display:none}body.mode-pc .mouse-copy,body.mode-pc #thumb small .mouse-copy{display:inline}body.mode-pc #controls{cursor:crosshair}body.mode-pc #controls button{cursor:pointer}body.mode-pc main{max-width:1920px;width:100%}body.mode-pc #thumb{min-height:46px;padding:10px}body.mode-pc .card{max-width:370px}body.mode-iphone .mouse-copy,body.mode-iphone #thumb small .mouse-copy{display:none}body.mode-iphone .touch-copy,body.mode-iphone #thumb small .touch-copy{display:inline}body.mode-iphone #thumb{min-height:90px;padding-bottom:max(20px,env(safe-area-inset-bottom));gap:10px}body.mode-iphone #controls{cursor:default}.mode-bar{display:flex;align-items:center;gap:5px;margin:0 0 7px;flex-shrink:0}.mode-bar button{min-height:36px;min-width:68px;padding:6px 12px;background:#1a2038;color:#91a4c1;border:1px solid #33415b;border-radius:9px;font-size:12px;font-weight:750}.mode-bar button[aria-pressed=true]{background:#9af2e5;color:#132d34;border-color:#9af2e5}.mode-bar span{font-size:9px;color:#9cacc7;margin-left:auto;text-align:right}@media(max-height:650px){body.mode-iphone #thumb{min-height:74px}.mode-bar{margin-bottom:4px}.mode-bar button{min-height:32px}.mode-bar span{font-size:8px}.card h1{font-size:30px}.card .eyebrow{display:none}}
+
+
+/* Crisp, restrained arcade details. CRT texture is opt-in, never a flashing filter. */
+.brand,.hud,.wave,#power-status,#toast,.eyebrow,#hint,footer{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.brand{font-weight:900;text-shadow:2px 2px 0 #23716d}.hud strong{font-weight:800}.primary{border-radius:6px;box-shadow:4px 4px 0 #31766f}#crt{min-width:42px;min-height:44px;border:1px solid #303953;border-radius:12px;background:#1a2038;color:#8096b2;font-size:9px;font-weight:700}#crt[aria-pressed=true]{color:#9af4e5;border-color:#69b7aa}#arena::after{content:'';position:absolute;inset:0;pointer-events:none;display:none;background:repeating-linear-gradient(0deg,transparent 0px,transparent 3px,#0003 3px,#0003 4px);z-index:3}body.crt #arena::after{display:block}#toast{top:14%;font-size:clamp(16px,3vw,27px);letter-spacing:2px;color:#ffe49b;text-shadow:3px 3px #492f4d;line-height:1.5;padding:0 12px}.header-actions{gap:5px}@media(max-width:420px){.brand{font-size:16px;letter-spacing:2px}#sound{padding:0 7px;font-size:8px}}@media(prefers-reduced-motion:reduce){body.crt #arena::after{opacity:.5}}
+
+.brand small{text-shadow:none}
+
+:root{--space-top:#0c112b;--space-bottom:#15233a;--accent:#99f2e6}#arena{background:linear-gradient(var(--space-top),var(--space-bottom))}.primary,.mode-bar button[aria-pressed=true]{background:var(--accent)}#progress{background:var(--accent)}.stage-info{display:flex;justify-content:space-between;gap:8px;padding:0 5px 7px;font:8px ui-monospace,monospace;letter-spacing:.8px;color:var(--accent);flex-shrink:0}body.intermission #overlay{background:linear-gradient(#080b20aa,#080b20ed)}body.intermission #title{font-size:44px}body.intermission #message{white-space:pre-line}body.intermission .ship-icon{font-size:36px;margin:8px}body.intermission #hint{display:none}@media(max-height:700px){.card .ship-icon{display:none}.card h1{font-size:36px}.card .eyebrow{font-size:7px}.card p{margin-bottom:14px}.stage-info{padding-bottom:4px;font-size:7px}.card #hint{margin-top:10px}}
+
+/* Final stretch: steady contrast rather than flashing or pulsing. */
+.track{height:6px;border:1px solid #40516c}#next{width:28px}#finish-cue{font-size:8px;letter-spacing:.3px;color:#ffe082;font-weight:900;white-space:nowrap}.near-finish .track{height:10px;border-color:#ffe082;box-shadow:0 0 12px #ffd36a55}.near-finish #progress{background:#ffda70}.near-finish #next{color:#ffe082;font-weight:900}.near-finish .wave{color:#ffe082}body.intermission .track{border-color:#ffe082}body.intermission #progress{background:#ffda70}body.intermission #title::before{content:'✦  ✦  ✦';display:block;font-size:22px;letter-spacing:10px;color:#ffda70;margin-bottom:12px;text-shadow:0 0 18px #ffcf7055}body.intermission .card{animation:stage-arrival .35s ease-out both}@keyframes stage-arrival{from{opacity:.65;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){body.intermission .card{animation:none}}@media(max-width:420px){#finish-cue{font-size:7px}.wave{gap:7px}}@media(max-height:650px){body.intermission #title::before{font-size:16px;margin-bottom:6px}body.intermission #title{font-size:34px}}
+
+#next{width:auto;min-width:64px;font-size:9px;white-space:nowrap}.wave{gap:7px}@media(max-width:420px){#next{font-size:8px;min-width:57px}#finish-cue{font-size:8px;letter-spacing:0}.wave{gap:5px}}
+
+#boss-panel{position:absolute;z-index:2;top:9px;left:12px;right:12px;pointer-events:none;background:#0b102be8;padding:9px 12px;border:1px solid #c48fff;border-radius:10px;font-family:ui-monospace,monospace}#boss-panel[hidden]{display:none}#boss-panel>div:first-child{display:flex;justify-content:space-between;font-size:9px;letter-spacing:1px;color:#e9c7ff}#boss-meter{height:7px;background:#2f2047;margin:6px 0;border-radius:4px;overflow:hidden}#boss-health{display:block;height:100%;width:100%;background:#d69bff}#boss-warning{font-size:8px;color:#ffe29b;letter-spacing:.6px}#ship-status{color:#a5ece3!important;font-size:8px!important;letter-spacing:.6px!important}#thumb{gap:6px!important}@media(max-height:650px){#boss-panel{padding:6px 9px;top:5px}#boss-panel>div:first-child{font-size:8px}#boss-warning{font-size:7px}#ship-status{font-size:7px!important}}
+
+body.boss-active #toast{top:43%;font-size:clamp(14px,2vw,22px)}
+
+/* EVOLUTION — compact stage upgrades, hangar and flight log. */
+[hidden]{display:none!important}
+#records{min-width:39px;min-height:44px;padding:0 7px;border:1px solid #303953;border-radius:12px;background:#1a2038;color:#ffe3a0;font:700 9px ui-monospace,monospace;letter-spacing:.5px}
+.hangar-link{display:block;width:100%;margin-top:12px;padding:10px;color:var(--accent);border:1px solid #4b696f;background:#0c1529b0;border-radius:6px;font:700 10px ui-monospace,monospace;letter-spacing:1.2px}
+.hangar-link:hover,#records:hover{border-color:var(--accent);color:var(--accent)}
+#upgrade-area{margin:10px 0 12px;text-align:left}
+.upgrade-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 10px;font:800 10px ui-monospace,monospace;letter-spacing:.7px;color:#ffe3a0;margin-bottom:7px}
+.upgrade-heading small{color:#9daecb;font-size:8px;letter-spacing:0;text-transform:none}
+#upgrade-choices{display:grid;gap:5px}
+.upgrade-option{border:1px solid #3b496a;border-radius:8px;background:#111b33;color:#e6efff;display:grid;grid-template-columns:25px minmax(0,1fr) 18px;align-items:center;gap:8px;padding:7px 10px;text-align:left;width:100%;min-height:43px}
+.upgrade-option:hover{border-color:#a5ece3}.upgrade-option.chosen{border-color:#ffe3a0;background:#293444;box-shadow:0 0 12px #ffdc7730}
+.upgrade-icon{font-size:20px;color:#ffe3a0;text-align:center}.upgrade-option b{display:block;font-size:12px;line-height:1.2}.upgrade-option small{display:block;font-size:10px;color:#a9bed9;margin-top:3px}.upgrade-check{color:#91e8d7;font-size:16px;text-align:center}
+.primary:disabled{opacity:.5;box-shadow:none;cursor:not-allowed}
+body.intermission .card{max-width:470px}body.intermission #title{font-size:35px;margin:0 0 9px}body.intermission #title::before{font-size:15px;margin-bottom:4px}body.intermission #message{font-size:12px;margin:0;line-height:1.5}body.intermission .ship-icon{display:none}body.intermission #overlay{padding:12px;overflow:auto;touch-action:pan-y}body.intermission #controls,body.intermission #arena{touch-action:pan-y}body.intermission #overlay .card{max-height:100%;overflow-y:auto;padding:3px 3px 10px}
+#flight-panel{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:#040811df;backdrop-filter:blur(8px);padding:15px;overflow:auto;overscroll-behavior:contain}
+.flight-dialog{width:min(100%,680px);max-height:calc(100dvh - 30px);overflow-y:auto;padding:22px;border:1px solid #4b617d;border-radius:16px;background:linear-gradient(160deg,#18243c,#0b1025);box-shadow:0 25px 80px #0008;touch-action:pan-y}
+.panel-header{display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-kicker{font:700 9px ui-monospace,monospace;letter-spacing:1.6px;color:#9aece0}
+.panel-header h2{margin:5px 0;font-size:27px;letter-spacing:-.7px}.panel-header button{background:#202f46;color:#e7f0ff;border:1px solid #495877;border-radius:8px;min-width:40px;min-height:40px}
+#panel-sub{font-size:12px;line-height:1.5;margin:9px 0 16px;color:#b4c9dd}
+.ship-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.ship-choice{display:flex;flex-direction:column;align-items:flex-start;gap:8px;border:1px solid #334666;border-radius:9px;background:#111b31;color:#e6f0ff;padding:13px;min-width:0;text-align:left;min-height:147px}.ship-choice:disabled{opacity:.56;cursor:default}.ship-choice.selected{border-color:#99f2e6;background:#17313e}.mini-ship{font-size:25px;letter-spacing:-4px;color:var(--ship-color);text-shadow:0 0 14px var(--ship-color);align-self:center;margin:5px 0}.ship-title{font-size:15px;font-weight:800}.ship-title small{font-size:9px;color:#8ba8c6;white-space:nowrap}.ship-desc{font-size:11px;line-height:1.35;color:#bacce1;flex:1}.ship-unlock{font:700 9px ui-monospace,monospace;color:#ffe4a2;letter-spacing:.3px}
+.record-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.record-grid>div{padding:10px 8px;border:1px solid #334666;background:#101930;border-radius:7px;min-width:0}.record-grid small{display:block;font-size:9px;color:#a6bada;line-height:1.25;min-height:23px}.record-grid strong{font:800 18px ui-monospace,monospace;color:#9af2e5;overflow-wrap:anywhere}.flight-dialog h3{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#ffe3a0;margin:20px 0 8px}.score-list{margin:0;padding:0 0 0 25px;color:#96b4cc}.score-list li{padding:7px 5px;border-bottom:1px solid #34405a}.score-list li strong{color:#fff;margin-right:12px;font-variant-numeric:tabular-nums}.score-list li span{font-size:11px;color:#b8cde3}.empty-note{font-size:12px;margin:0}.achievement-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.achievement{padding:8px;display:flex;gap:8px;align-items:center;opacity:.55;border:1px solid #39455d;border-radius:8px;background:#11182a}.achievement.earned{opacity:1;border-color:#64846b}.achievement>span{font-size:20px;color:#ffe3a0}.achievement b{font-size:12px;display:block;color:#e8f3ff}.achievement small{font-size:10px;color:#9cb4cf;display:block}
+@media(max-width:520px){.brand{font-size:15px}.brand small{font-size:7px;letter-spacing:.7px}#records,#crt{min-width:32px;min-height:36px;padding:0 5px;border-radius:9px}#sound{min-height:36px;padding:0 5px;border-radius:10px}#pause{width:37px;height:37px;border-radius:10px}.ship-grid{grid-template-columns:repeat(2,1fr)}.record-grid{grid-template-columns:repeat(2,1fr)}.flight-dialog{padding:15px}.panel-header h2{font-size:23px}.ship-choice{min-height:136px;padding:10px}.ship-title{font-size:14px}}
+@media(max-height:700px){body.intermission #title{font-size:24px;letter-spacing:-.7px;margin:2px 0 5px}body.intermission #title br{display:none}body.intermission #title em::before{content:' '}body.intermission #title::before{display:none}body.intermission #message{font-size:10px;line-height:1.4}body.intermission .eyebrow{display:none}.upgrade-heading{font-size:9px;margin-bottom:4px}.upgrade-heading small{font-size:7px}#upgrade-area{margin:6px 0}#upgrade-choices{gap:4px}.upgrade-option{min-height:35px;padding:4px 8px}.upgrade-option b{font-size:11px}.upgrade-option small{font-size:9px}.upgrade-icon{font-size:17px}body.intermission .primary{padding:8px 12px;font-size:13px}.hangar-link{margin-top:8px;padding:8px}}
+svg.mini-ship{width:55px;height:46px;filter:drop-shadow(0 0 8px #8de9e755);overflow:visible;margin:3px 0;align-self:center;image-rendering:pixelated}
+#power-status.event-active{color:#ffe7a0;font-weight:800}
+
+/* 1.7.2 — readable arcade typography. The desktop uses the available width;
+   the narrow layout uses smaller but legible sizes without hiding vital HUD data. */
+.brand{font-size:26px;letter-spacing:2px;line-height:1.1}
+.brand small{font-size:12px;letter-spacing:1.1px;color:#b3c4df;margin-top:5px}
+header{gap:12px;padding-bottom:10px}
+.header-actions{gap:7px;flex-shrink:0}
+#crt,#records,#sound{font-size:14px;font-weight:800;min-height:46px;padding:0 12px;letter-spacing:.25px;color:#d7e9f5}
+#records{color:#ffe3a0}#sound{color:#b0f7e8}
+#pause{width:49px;height:46px;font-size:24px}
+.mode-bar{gap:7px;margin-bottom:8px}
+.mode-bar button{font-size:15px;min-height:40px;min-width:85px;letter-spacing:.1px}
+.mode-bar span{font-size:14px;color:#c0cfe2}
+.hud{padding:9px 5px 10px}
+.hud label{font-size:14px;line-height:1.15;letter-spacing:.9px;color:#c4d2e8;margin-bottom:5px}
+.hud strong,.hud .record strong{font-size:32px;line-height:1.1}
+#lives{font-size:23px;letter-spacing:1.8px}
+.wave{font-size:15px;font-weight:750;letter-spacing:.2px;gap:10px;padding-bottom:8px}
+.track{height:10px;min-width:22px}
+.near-finish .track{height:14px}
+#next{font-size:14px;min-width:112px;color:#bacce4;letter-spacing:0}
+#finish-cue{font-size:13px;letter-spacing:.1px}
+.stage-info{font-size:14px;font-weight:700;letter-spacing:.25px;padding-bottom:7px}
+#power-status{font-size:14px;line-height:1.35;letter-spacing:.05px;min-height:29px;padding-bottom:8px;font-weight:650}
+#toast{font-size:clamp(19px,2.5vw,30px);letter-spacing:.5px;line-height:1.3}
+body.boss-active #toast{font-size:clamp(19px,2.4vw,28px)}
+#thumb{font-size:15px;letter-spacing:.65px;color:#dae6f7;line-height:1.2}
+#thumb small{font-size:12px;letter-spacing:.2px;color:#aebfd9;line-height:1.25}
+#ship-status{font-size:13px!important;letter-spacing:.2px!important}
+body.mode-pc #thumb{min-height:59px;padding:9px 8px 10px}
+body.mode-iphone #thumb{min-height:94px;padding-top:8px;gap:6px}
+body.mode-pc .card{max-width:550px}
+.card{max-width:480px}
+.card h1{font-size:60px;line-height:1.0;letter-spacing:-2.5px;margin-bottom:16px}
+.card p{font-size:18px!important;line-height:1.5;color:#d5e0f2}
+.card .eyebrow{font-size:13px;letter-spacing:1.5px;color:#c3d0e6}
+.card #hint{font-size:12px;line-height:1.6;letter-spacing:.2px;color:#c0cde3;margin-top:16px}
+.hangar-link{font-size:15px;letter-spacing:.8px;min-height:42px;padding:10px}
+.primary{font-size:21px;min-height:52px;padding:15px 20px}
+body.intermission .card{max-width:560px}
+body.intermission #title{font-size:40px}
+body.intermission #message{font-size:16px!important;line-height:1.45}
+.upgrade-heading{font-size:14px;letter-spacing:.35px}
+.upgrade-heading small{font-size:12px;color:#c2d0e7}
+.upgrade-option{min-height:52px;grid-template-columns:30px minmax(0,1fr) 20px;padding:8px 12px}
+.upgrade-option b{font-size:16px}
+.upgrade-option small{font-size:14px;color:#c6d8ec}
+.upgrade-icon{font-size:23px}
+#boss-panel{padding:10px 14px}
+#boss-panel>div:first-child{font-size:16px;letter-spacing:.45px}
+#boss-warning{font-size:13px;letter-spacing:.1px}
+#boss-meter{height:10px}
+.flight-dialog{width:min(100%,820px)}
+.panel-kicker{font-size:13px;letter-spacing:.5px}
+.panel-header h2{font-size:32px}
+#panel-sub{font-size:16px!important;color:#d0def0}
+.ship-choice{min-height:164px}
+.ship-choice:disabled{opacity:1;background:#111827;border-color:#30415c;color:#a9bad0}
+.ship-choice:disabled .mini-ship{opacity:.45}
+.ship-title{font-size:19px}
+.ship-title small{font-size:12px;color:#bdd0e6}
+.ship-desc{font-size:14px;color:#c5d4e8}
+.ship-unlock{font-size:13px;letter-spacing:0;line-height:1.3}
+.record-grid small{font-size:13px;line-height:1.35;color:#c2d1e7;min-height:30px}
+.record-grid strong{font-size:25px}
+.flight-dialog h3{font-size:17px;letter-spacing:.2px}
+.score-list li{font-size:16px}
+.score-list li span{font-size:14px;color:#c2d2e9}
+.empty-note{font-size:15px!important;color:#c4d2e7}
+.achievement{opacity:1;background:#111827;color:#b5c4d8}
+.achievement:not(.earned)>span{color:#aabbd0}
+.achievement b{font-size:15px}
+.achievement small{font-size:13px;color:#c2d2e6}
+@media(max-width:720px){
+  .brand{font-size:21px;letter-spacing:1.5px}
+  .brand small{font-size:10px;letter-spacing:.25px;margin-top:3px}
+  header{gap:6px;padding-bottom:8px}
+  .header-actions{gap:4px}
+  #crt,#records,#sound{font-size:12px;min-height:39px;padding:0 7px;letter-spacing:0}
+  #crt,#records{min-width:35px}
+  #pause{width:39px;height:39px;font-size:21px}
+  .mode-bar{gap:5px;margin-bottom:7px}
+  .mode-bar button{font-size:14px;min-width:65px;min-height:36px;padding:5px 9px}
+  .mode-bar span{font-size:12px;line-height:1.15}
+  .hud{padding:7px 4px 9px}
+  .hud label{font-size:12px;letter-spacing:.3px;margin-bottom:4px}
+  .hud strong,.hud .record strong{font-size:26px}
+  #lives{font-size:18px;letter-spacing:.7px}
+  .wave{font-size:12px;gap:6px;padding:0 4px 6px}
+  #next{font-size:12px;min-width:81px}
+  #finish-cue{font-size:11px;letter-spacing:0}
+  .stage-info{font-size:12px;letter-spacing:0;gap:5px;padding:0 4px 6px}
+  #power-status{font-size:12px;min-height:34px;line-height:1.35;padding-bottom:5px}
+  #thumb{font-size:13px;letter-spacing:.25px}
+  #thumb small{font-size:11px;letter-spacing:0}
+  #ship-status{font-size:12px!important;letter-spacing:0!important}
+  .card h1{font-size:46px;letter-spacing:-1.7px}
+  .card p{font-size:16px!important}
+  .card .eyebrow{font-size:12px}
+  .card #hint{font-size:11px;letter-spacing:.1px;margin-top:12px}
+  .primary{font-size:18px;min-height:46px;padding:12px 17px}
+  .hangar-link{font-size:13px;min-height:38px}
+  body.intermission #title{font-size:33px}
+  body.intermission #message{font-size:14px!important}
+  .upgrade-heading{font-size:12px;line-height:1.3}
+  .upgrade-heading small{font-size:11px}
+  .upgrade-option{min-height:48px;padding:7px 9px}
+  .upgrade-option b{font-size:15px}
+  .upgrade-option small{font-size:13px}
+  #boss-panel{padding:8px 10px}
+  #boss-panel>div:first-child{font-size:13px}
+  #boss-warning{font-size:11px;letter-spacing:0}
+  .panel-header h2{font-size:26px}
+  .panel-kicker{font-size:11px}
+  #panel-sub{font-size:14px!important}
+  .ship-title{font-size:17px}
+  .ship-title small{font-size:11px}
+  .ship-desc{font-size:13px}
+  .ship-unlock{font-size:12px}
+  .record-grid strong{font-size:22px}
+  .record-grid small{font-size:12px}
+  .achievement b{font-size:14px}
+  .achievement small{font-size:12px}
+}
+@media(max-width:370px){
+  .brand{font-size:18px;letter-spacing:.8px}
+  .brand small{font-size:9px}
+  .header-actions{gap:3px}
+  #crt,#records,#sound{font-size:11px;padding:0 5px;min-width:30px}
+  #pause{width:35px}
+  .hud label{font-size:11px}
+  .hud strong,.hud .record strong{font-size:24px}
+  #finish-cue{font-size:10px}
+  #next{font-size:11px;min-width:74px}
+  .stage-info{font-size:11px}
+  .mode-bar span{font-size:11px}
+}
+@media(max-height:700px){
+  header{padding-bottom:5px}
+  .mode-bar{margin-bottom:4px}
+  .hud{padding:5px 4px 6px}
+  .stage-info{padding-bottom:4px}
+  #power-status{padding-bottom:4px}
+  .card .ship-icon{display:none}
+  .card h1{font-size:38px;margin:5px 0 8px;letter-spacing:-1.2px}
+  .card p{font-size:15px!important;line-height:1.4;margin-bottom:9px}
+  .card #hint{margin-top:8px}
+  body.intermission #title{font-size:30px;margin:2px 0 6px}
+  body.intermission #message{font-size:14px!important}
+  .upgrade-heading{margin-bottom:4px}
+  .upgrade-option{min-height:40px;padding:5px 8px}
+  .upgrade-option b{font-size:15px}
+  .upgrade-option small{font-size:12px}
+  body.intermission .primary{min-height:42px;font-size:16px}
+  body.mode-iphone #thumb{min-height:78px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  body.mode-pc #thumb{min-height:53px;padding:6px}
+}
+
+/* Keep every enlarged menu accessible on short displays. */
+#overlay{overflow:auto;touch-action:pan-y}
+#overlay .card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;padding:3px 4px 10px}
+#controls:has(#overlay:not([style*="display: none"])),#arena:has(#overlay:not([style*="display: none"])){touch-action:pan-y}
+@media(max-height:700px){
+  #overlay{padding:9px}
+  .card h1{font-size:34px;margin:5px 0 8px}
+  .card p{margin-bottom:8px}
+  .card #hint{margin-top:6px}
+}
+
+/* 2.0.0 — Sector Wars: atmospheric art lives behind the game canvas; no per-frame filters. */
+#arena{background-image:var(--sector-art),linear-gradient(var(--space-top),var(--space-bottom));background-position:center;background-size:cover;background-repeat:no-repeat;border-color:color-mix(in srgb,var(--accent) 35%,#27324b)}
+#sector-hazard{margin-left:auto;color:#c4d1e7;white-space:nowrap;font-size:.9em}
+#sector-banner{position:absolute;z-index:2;top:9%;left:50%;transform:translateX(-50%);width:min(calc(100% - 28px),580px);pointer-events:none;text-align:center;background:linear-gradient(90deg,transparent,#091124e8 17%,#091124e8 83%,transparent);border-block:1px solid color-mix(in srgb,var(--accent) 60%,transparent);padding:12px 18px;color:#fff;font-family:ui-monospace,Consolas,monospace;text-shadow:0 1px 6px #000}
+#sector-banner span,#sector-banner small{display:block;color:#cddbfa;font-size:13px;line-height:1.45}
+#sector-banner strong{display:block;font-size:clamp(25px,4vw,39px);line-height:1.16;letter-spacing:2px;color:var(--accent);margin:5px 0 7px}
+#sector-banner:not([hidden]){animation:sector-arrival .38s ease-out both}
+@keyframes sector-arrival{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+#overlay{background:radial-gradient(ellipse at center,#080b20d9 0,#080b2099 45%,#080b2044 100%)}
+#overlay .eyebrow{color:var(--accent);letter-spacing:1px}
+#overlay h1 em{color:var(--accent);text-shadow:0 0 22px color-mix(in srgb,var(--accent) 35%,transparent)}
+#boss-panel{background:#0a1025ec;border-color:#eeaa92}
+#boss-health{background:linear-gradient(90deg,#ff8d79,#d69bff)}
+#boss-panel>div:first-child{gap:12px;align-items:center}
+#boss-name{line-height:1.2}#boss-health-text{white-space:nowrap}
+body.boss-active #arena{border-color:#ff927d}
+body.boss-active .wave{color:#ffbd9b}
+#toast{text-shadow:0 2px 6px #050817,0 0 15px #050817,2px 2px #492f4d}
+@media(max-width:720px){#sector-hazard{display:none}#sector-banner{padding:9px 13px;top:6%}#sector-banner strong{font-size:25px;letter-spacing:.7px}#sector-banner small{font-size:12px}.card h1{font-size:42px}}
+@media(max-height:700px){.card h1{font-size:34px}#sector-banner{top:5%}}
+@media(prefers-reduced-motion:reduce){#sector-banner:not([hidden]){animation:none}}
+
+/* 2.1.0 — Overdrive: compact flight combat systems, accessible on either control mode. */
+.loadout-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.loadout-buttons .hangar-link{margin:0;min-width:0;padding:10px 7px;font-size:14px;letter-spacing:.2px}
+.super-select{border-color:#647bba;color:#bbd4ff;background:#12213c}
+.combat-hud{display:grid;grid-template-columns:minmax(90px,1fr) minmax(150px,2fr) auto;gap:14px;align-items:center;padding:7px 14px 8px;margin:0 10px;flex-shrink:0;background:linear-gradient(110deg,#121b31,#101e31);border:1px solid #344462;border-top:0;border-radius:0 0 10px 10px;font-family:ui-monospace,Consolas,monospace;color:#dae6f7}
+.combat-label{display:flex;justify-content:space-between;align-items:center;gap:5px;line-height:1.1;font-size:12px;font-weight:800;letter-spacing:.2px}
+#combo-mult{font-size:21px;line-height:1;color:#e5f0ff}#combo-mult.boosted{color:#ffe59b;text-shadow:0 0 10px #ffc96a66}
+#super-name{color:#a4edff;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#super-percent{color:#bcefff;white-space:nowrap;font-variant-numeric:tabular-nums}
+.combat-track{height:6px;border-radius:4px;background:#27334c;overflow:hidden;margin:5px 0 3px}
+.combat-track i{display:block;height:100%;width:0;background:#ffe39b;border-radius:4px}
+.super-track i{background:linear-gradient(90deg,#77a1ff,#83f3ff)}
+.combat-hud small{font-size:11px;line-height:1.1;color:#a9b9d2;font-weight:700;display:block}
+#super-fire{align-self:stretch;min-width:122px;min-height:44px;padding:6px 13px;background:#1d2a43;color:#a3b3d1;border:1px solid #405372;border-radius:8px;font-weight:900;letter-spacing:.1px;font-size:14px;touch-action:manipulation}
+#super-fire.charged{background:#a4f4ff;color:#0c2944;border-color:#efffff;box-shadow:0 0 15px #6ae7ff5c}
+#super-fire:disabled{cursor:default}
+.super-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.super-choice{min-width:0;min-height:190px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:10px;border:1px solid #3e526f;border-radius:12px;background:#111b31;color:#e4f1ff;padding:16px}
+.super-choice.selected{border-color:var(--weapon-color);background:color-mix(in srgb,var(--weapon-color) 11%,#111b31)}
+.weapon-icon{font-size:42px;line-height:1;color:var(--weapon-color);align-self:center;text-shadow:0 0 18px color-mix(in srgb,var(--weapon-color) 40%,transparent)}
+.super-choice strong{font-size:18px;color:var(--weapon-color)}.super-choice small{font-size:14px;line-height:1.4;color:#c7d7e9;flex:1}
+.weapon-duration{font:800 12px ui-monospace,Consolas,monospace;color:#d3e5f2}
+#bonus-banner{position:absolute;z-index:2;top:9px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 15px;border:1px solid #b2a0ff;border-radius:10px;background:#151035ef;color:#eadfff;pointer-events:none;font-family:ui-monospace,Consolas,monospace}
+#bonus-banner strong{font-size:clamp(14px,2vw,22px);display:block;line-height:1.2;color:#e2cfff}
+#bonus-banner small{display:block;font-size:12px;line-height:1.2;color:#d2cadf;margin-top:4px}
+#bonus-banner #bonus-clock{font-size:25px;color:#ffe9a1;font-variant-numeric:tabular-nums}.bonus-readout{text-align:right}
+body.wormhole-active #arena{background-image:radial-gradient(ellipse at 50% 10%,#6842a9a6,transparent 42%),repeating-radial-gradient(ellipse at 50% 10%,#20194b 0px,#17143b 35px,#2c225c 38px,#161231 40px,#100e29 80px);border-color:#ab9afb}
+@media(max-width:720px){
+  .combat-hud{grid-template-columns:minmax(72px,1fr) minmax(108px,1.65fr) auto;gap:7px;padding:6px 7px}
+  .combat-label{font-size:10px;letter-spacing:0}#combo-mult{font-size:17px}#super-name{font-size:11px}
+  #super-fire{font-size:12px;min-width:60px;padding:5px 8px;min-height:42px}
+  .combat-hud small{font-size:9px}.super-block>small{display:none}
+  .loadout-buttons .hangar-link{font-size:12px;min-height:38px}
+  #bonus-banner{padding:8px 9px;left:7px;right:7px}#bonus-banner small{font-size:10px}#bonus-banner #bonus-clock{font-size:21px}
+  .super-grid{grid-template-columns:1fr;gap:8px}
+  .super-choice{min-height:0;display:grid;grid-template-columns:50px 1fr;gap:6px 10px;padding:12px}
+  .super-choice .weapon-icon{grid-row:1/4;align-self:center;text-align:center;font-size:34px}
+  .super-choice strong{font-size:17px}.super-choice small{font-size:13px}
+  .weapon-duration{font-size:11px}
+  body.mode-iphone #thumb{min-height:76px;padding-top:6px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media(max-height:700px){.combat-hud{padding-top:4px;padding-bottom:4px}.combat-hud small{display:none}#super-fire{min-height:36px}.loadout-buttons{margin-top:7px}}
+/* Keep the original title readable while fitting the expanded launch menu. */
+@media(min-width:721px){
+ .combat-label{font-size:14px}#super-name{font-size:15px}.combat-hud small{font-size:12px}
+ #overlay .card .ship-icon{font-size:40px;margin:4px 0 6px}
+ body:not(.intermission) #overlay .card h1{font-size:clamp(38px,6.1vh,56px);margin-bottom:12px}
+ body:not(.intermission) #overlay .card p{margin-bottom:16px}
+ body:not(.intermission) #overlay .card #hint{margin-top:11px}
+}
+@media(max-width:720px){
+ .combat-label{font-size:11px}#super-name{font-size:12px}.combat-hud small{font-size:10px}
+ body:not(.intermission) #overlay .card h1{font-size:clamp(32px,5.7vh,42px)}
+ body:not(.intermission) #overlay .card .ship-icon{font-size:34px;margin:4px 0 6px}
+ body:not(.intermission) #overlay .card p{margin-bottom:13px}
+}
+@media(min-width:721px) and (max-height:1050px){
+ body:not(.intermission) #overlay .card .ship-icon{display:none}
+ body:not(.intermission) #overlay .card .eyebrow{margin-bottom:16px}
+}
+
+/* 2.1.1 — Expand vertical flight space without shrinking HUD type or losing controls. */
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:14px;row-gap:6px}
+header .mode-bar{margin:0;justify-content:center;min-width:0}
+header .mode-bar span{margin-left:8px;text-align:left}
+.header-actions{justify-self:end}
+.stage-info{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;column-gap:12px;row-gap:0;padding-bottom:7px}
+#power-status{min-height:0;padding:0;line-height:1.3;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sector-hazard{margin-left:0}
+#atomic-status{white-space:nowrap}
+.flight-footer{flex-shrink:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px;margin:0 10px;padding:0}
+.flight-footer .combat-hud{margin:0;border-radius:0 0 10px 10px;min-height:58px;align-self:stretch;gap:12px;padding:6px 11px;grid-template-columns:minmax(74px,1fr) minmax(140px,2fr) auto}
+.flight-footer #thumb{margin:0;padding:6px 9px;min-height:58px;border:1px solid #344462;border-top:0;border-radius:0 0 10px 10px;line-height:1.15;align-self:stretch;gap:4px!important}
+body.mode-pc .flight-footer #thumb{min-height:58px;padding:6px 9px}
+.flight-footer #thumb small{font-size:12px}
+.flight-footer #thumb #ship-status{font-size:13px!important}
+#arena{border-radius:23px 23px 6px 6px}
+@media(min-width:1000px){
+ main{padding-top:max(8px,env(safe-area-inset-top))}
+ header{padding-bottom:7px}
+ .hud{padding:7px 5px 9px}
+ .wave{padding-bottom:7px}
+ .stage-info{font-size:14px}
+ #power-status{font-size:14px}
+ .flight-footer .combat-hud{min-height:60px}
+}
+@media(max-width:999px){
+ header{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding-bottom:6px}
+ header .brand{grid-column:1;grid-row:1}
+ header .header-actions{grid-column:2;grid-row:1}
+ header .mode-bar{grid-column:1/-1;grid-row:2;justify-content:flex-start}
+ header .mode-bar span{margin-left:auto;text-align:right}
+ .stage-info{grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
+ #theme-name{grid-column:1;grid-row:1}
+ #atomic-status{grid-column:2;grid-row:1}
+ #sector-hazard{display:none}
+ #power-status{grid-column:1/-1;grid-row:2;min-height:0;white-space:normal;overflow:visible}
+ .flight-footer{grid-template-columns:1fr;gap:0;margin:0 10px}
+ .flight-footer .combat-hud{min-height:0;padding:5px 8px;gap:8px;grid-template-columns:minmax(72px,1fr) minmax(115px,1.65fr) auto;border-radius:0}
+ .flight-footer #thumb,body.mode-iphone .flight-footer #thumb,body.mode-pc .flight-footer #thumb{min-height:62px;padding:6px 6px max(9px,env(safe-area-inset-bottom));border-radius:0 0 11px 11px;gap:3px!important}
+ .flight-footer #thumb>span{font-size:13px}
+ .flight-footer #thumb small,.flight-footer #thumb #ship-status{font-size:11px!important}
+}
+@media(max-width:380px){.flight-footer .combat-hud{gap:5px;padding:5px 6px;grid-template-columns:minmax(60px,1fr) minmax(105px,1.65fr) auto}}
+/* iPhone mode can also be selected inside a large desktop browser: use its actual narrow layout. */
+@media(min-width:1000px){
+ body.mode-iphone header{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding-bottom:6px}
+ body.mode-iphone header .brand{grid-column:1;grid-row:1}
+ body.mode-iphone header .header-actions{grid-column:2;grid-row:1}
+ body.mode-iphone header .mode-bar{grid-column:1/-1;grid-row:2;justify-content:flex-start}
+ body.mode-iphone header .mode-bar span{margin-left:auto;text-align:right}
+ body.mode-iphone .stage-info{grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
+ body.mode-iphone #theme-name{grid-column:1;grid-row:1}
+ body.mode-iphone #atomic-status{grid-column:2;grid-row:1}
+ body.mode-iphone #sector-hazard{display:none}
+ body.mode-iphone #power-status{grid-column:1/-1;grid-row:2;white-space:normal;overflow:visible}
+ body.mode-iphone .flight-footer{grid-template-columns:1fr;gap:0;margin:0 10px}
+ body.mode-iphone .flight-footer .combat-hud{min-height:0;padding:5px 8px;gap:8px;grid-template-columns:minmax(72px,1fr) minmax(115px,1.65fr) auto;border-radius:0}
+ body.mode-iphone .flight-footer #thumb{min-height:66px;padding:6px 8px max(9px,env(safe-area-inset-bottom));border-radius:0 0 11px 11px}
+}
+
+/* 2.1.3 — Scale render quality, never the play area. */
+#graphics{width:148px;min-width:148px;flex-shrink:0;font:700 12px ui-monospace,Consolas,monospace;white-space:nowrap;color:#b5ddec}
+#graphics[aria-pressed=true]{color:#122c32;background:#a4ede5}
+body.mode-iphone #graphics{display:none}
+@media(max-width:720px){body.mode-pc #graphics{width:120px;min-width:120px;font-size:10px;padding:6px}body.mode-pc #mode-hint{display:none}}
+/* Isolate the changing game canvas from the stationary raster background. */
+#game{contain:paint}
+
+body.mode-pc header .mode-bar span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+
+/* 2.1.4 — Mobile Edition. All overrides are explicitly iPhone-mode scoped. */
+body.mode-iphone main{
+  width:100%;max-width:600px;height:100vh;height:100dvh;
+  padding: max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));
+}
+body.mode-iphone header{
+  grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;padding:0 0 3px;
+}
+body.mode-iphone header .brand{grid-column:1;grid-row:1;font-size:17px;letter-spacing:.6px;white-space:nowrap;line-height:1.1}
+body.mode-iphone header .brand small{font-size:9px;letter-spacing:0;margin-top:2px}
+body.mode-iphone header .header-actions{grid-column:2;grid-row:1;gap:3px}
+body.mode-iphone #crt,body.mode-iphone #sound,body.mode-iphone #records,body.mode-iphone #pause{
+  min-height:44px;height:44px;min-width:35px;padding:0 6px;border-radius:8px;font-size:11px;letter-spacing:0;
+}
+body.mode-iphone #pause{width:38px;font-size:20px}
+body.mode-iphone header .mode-bar{grid-column:1/-1;grid-row:2;justify-content:flex-start;gap:4px;margin:0}
+body.mode-iphone .mode-bar button{min-width:57px;min-height:28px;padding:3px 8px;font-size:12px;border-radius:6px}
+body.mode-iphone #mode-hint{font-size:11px;margin-left:auto;line-height:1.1;white-space:nowrap}
+body.mode-iphone .hud{padding:4px 3px 5px;gap:4px}
+body.mode-iphone .hud label{font-size:10px;letter-spacing:.15px;line-height:1.1;margin-bottom:2px}
+body.mode-iphone .hud strong,body.mode-iphone .hud .record strong{font-size:22px;line-height:1.05}
+body.mode-iphone #lives{font-size:17px;letter-spacing:.2px}
+body.mode-iphone .wave{font-size:11px;gap:5px;padding:0 3px 3px;letter-spacing:0;line-height:1.1}
+body.mode-iphone .track{height:6px;min-width:12px}
+body.mode-iphone.near-finish .track{height:8px}
+body.mode-iphone #next{font-size:11px;min-width:0}
+body.mode-iphone #finish-cue{font-size:9px;letter-spacing:0}
+body.mode-iphone .stage-info{grid-template-columns:minmax(0,1fr) auto;gap:2px 5px;padding:0 3px 4px;font-size:11px;letter-spacing:0;line-height:1.15}
+body.mode-iphone #theme-name{grid-column:1;grid-row:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.mode-iphone #atomic-status{grid-column:2;grid-row:1;font-size:10px}
+body.mode-iphone #sector-hazard{display:none}
+/* Fixed two-line status allocation prevents the arena changing height during powerups. */
+body.mode-iphone #power-status{grid-column:1/-1;grid-row:2;height:25px;min-height:25px;max-height:25px;padding:0;font-size:11px;line-height:12.5px;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+body.mode-iphone #controls{margin:0;min-height:0;flex:1;touch-action:none}
+body.mode-iphone #arena{margin:0;border-radius:12px 12px 4px 4px;min-height:0;flex:1;touch-action:none}
+body.mode-iphone .flight-footer{grid-template-columns:1fr;gap:0;margin:0;min-width:0}
+body.mode-iphone .flight-footer .combat-hud{min-height:44px;grid-template-columns:minmax(55px,1fr) minmax(100px,1.75fr) auto;gap:5px;padding:3px 5px;border-radius:0;min-width:0}
+body.mode-iphone .combat-label{font-size:10px;letter-spacing:0;gap:3px}
+body.mode-iphone #combo-mult{font-size:16px}
+body.mode-iphone #super-name{font-size:11px}
+body.mode-iphone .combat-track{height:4px;margin:3px 0 1px}
+body.mode-iphone .combat-hud small{font-size:9px}
+body.mode-iphone .super-block>small{display:none}
+body.mode-iphone #super-fire{min-height:44px;min-width:58px;padding:4px 6px;font-size:12px}
+body.mode-iphone .flight-footer #thumb{min-height:48px;gap:2px!important;padding:4px 4px max(5px,env(safe-area-inset-bottom));line-height:1.15;border-radius:0 0 8px 8px;touch-action:none}
+body.mode-iphone .flight-footer #thumb>span{font-size:12px;letter-spacing:.1px}
+body.mode-iphone .flight-footer #thumb small{font-size:10px!important;letter-spacing:0}
+body.mode-iphone .flight-footer #thumb #ship-status{font-size:10px!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body.mode-iphone #boss-panel{top:5px;left:5px;right:5px;padding:5px 7px}
+body.mode-iphone #boss-panel>div:first-child{font-size:11px}
+body.mode-iphone #boss-meter{height:6px;margin:4px 0}
+body.mode-iphone #boss-warning{font-size:10px}
+body.mode-iphone #overlay{padding:8px;touch-action:pan-y}
+body.mode-iphone #overlay .card{max-height:100%;overflow-y:auto;touch-action:pan-y}
+/* Allow scrolling in menus, not during play. The existing JS toggles overlay display. */
+body.mode-iphone #controls:has(#overlay:not([style*="display: none"])),body.mode-iphone #arena:has(#overlay:not([style*="display: none"])){touch-action:pan-y}
+body.mode-iphone #overlay .card .primary,body.mode-iphone #overlay .card .hangar-link{min-height:44px}
+@media(max-width:370px){
+  body.mode-iphone header .brand{font-size:14px;letter-spacing:0}
+  body.mode-iphone #crt,body.mode-iphone #sound,body.mode-iphone #records{font-size:10px;min-width:29px;padding:0 4px}
+  body.mode-iphone #pause{width:32px;min-width:32px}
+  body.mode-iphone #mode-hint{font-size:10px}
+  body.mode-iphone .hud strong,body.mode-iphone .hud .record strong{font-size:19px}
+}
