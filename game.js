@@ -734,46 +734,20 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.1.8 · MOBILE FIT';
+if(versionLabel)versionLabel.textContent='V2.1.9 · SAFE FIT';
 
 
-// Mobile Fit: respect the reported usable viewport, not physical screen height.
-// Some installed iOS apps already reserve status-bar space outside the page.
-const APP_VERSION='2.1.8';
+// Mobile Safe Fit: CSS owns the viewport and safe-area geometry. Do not infer
+// status-bar reservations from screen.height or resize the page in the game loop.
+const APP_VERSION='2.1.9';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
-let lastMobileHeight=0,viewportQueued=false;
-function measureMobileViewport(){
-  viewportQueued=false;
-  if(mode!=='iphone')return;
-  const vv=window.visualViewport,root=document.documentElement;
-  const unzoomed=!vv||Math.abs(vv.scale-1)<.02;
-  if(!unzoomed)return;
-  // Never expand beyond the smaller of the real visual and layout viewports.
-  const height=Math.floor(Math.min(window.innerHeight,vv?.height||window.innerHeight));
-  if(height<=0)return;
-  if(height!==lastMobileHeight){
-    lastMobileHeight=height;
-    root.style.setProperty('--mobile-viewport-height',height+'px');
-  }
-  // If iOS already excluded a status-bar-sized strip, don't reserve it twice.
-  // Read insets only on viewport changes, never during steering or animation.
-  const isPhone=standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent)&&screen.height>screen.width&&Math.abs(screen.width-window.innerWidth)<=2;
-  const topInset=parseFloat(getComputedStyle(root).getPropertyValue('--nd-safe-top-px'))||0;
-  const bottomInset=parseFloat(getComputedStyle(root).getPropertyValue('--nd-safe-bottom-px'))||0;
-  const missing=isPhone?Math.max(0,screen.height-height):0;
-  const reservedTop=isPhone&&topInset>0&&missing>=topInset-3&&missing<=topInset+bottomInset+8?Math.min(topInset,missing):0;
-  const reservedBottom=reservedTop>0&&missing>=topInset+bottomInset-3?Math.min(bottomInset,Math.max(0,missing-topInset)):0;
-  root.style.setProperty('--mobile-reserved-top',reservedTop+'px');
-  root.style.setProperty('--mobile-reserved-bottom',reservedBottom+'px');
+function syncInstalledPhone(){
+  document.documentElement.classList.toggle('nd-ios-installed',standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent));
 }
-function queueViewport(){if(!viewportQueued){viewportQueued=true;requestAnimationFrame(measureMobileViewport)}}
-window.addEventListener('resize',queueViewport,{passive:true});
-window.addEventListener('orientationchange',queueViewport,{passive:true});
-window.addEventListener('pageshow',queueViewport);
-window.visualViewport?.addEventListener('resize',queueViewport,{passive:true});
-$('mode-iphone').addEventListener('click',queueViewport);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueViewport()});
-queueViewport();
+syncInstalledPhone();
+window.addEventListener('pageshow',syncInstalledPhone);
+window.addEventListener('orientationchange',syncInstalledPhone,{passive:true});
+matchMedia('(display-mode: standalone)').addEventListener?.('change',syncInstalledPhone);
 
 // Check the published version when an installed app is opened or resumed.
 // Never reload an active/paused run or discard a menu selection. A cache-

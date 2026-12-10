@@ -446,18 +446,78 @@ body.mode-iphone.fire-left .combo-block{grid-column:2;grid-row:1}
 body.mode-iphone.fire-left .super-block{grid-column:3;grid-row:1}
 @media(max-width:370px){body.mode-iphone #mode-hint{display:none}}
 
-/* 2.1.8 — fit inside the actual iPhone viewport; apply each safe area once. */
-@property --nd-safe-top-px { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --nd-safe-bottom-px { syntax: '<length>'; inherits: true; initial-value: 0px; }
-:root{--nd-safe-top-px:env(safe-area-inset-top,0px);--nd-safe-bottom-px:env(safe-area-inset-bottom,0px)}
+/* 2.1.9 — Mobile Safe Fit. CSS safe areas are applied once, by the shell.
+   Fixed inset positioning avoids a separately computed viewport height. */
 body.mode-iphone main{
-  height:100dvh;
-  height:var(--mobile-viewport-height,100dvh);
-  max-height:var(--mobile-viewport-height,100dvh);
-  margin:0 auto;
-  padding-top:max(4px,calc(env(safe-area-inset-top,0px) - var(--mobile-reserved-top,0px)));
-  padding-bottom:max(6px,calc(env(safe-area-inset-bottom,0px) - var(--mobile-reserved-bottom,0px)));
+  --nd-top:env(safe-area-inset-top,0px);
+  --nd-bottom:env(safe-area-inset-bottom,0px);
+  position:fixed;inset:0;margin:0 auto;width:100%;height:auto;max-height:none;
+  padding-top:max(6px,var(--nd-top));
+  padding-bottom:max(6px,var(--nd-bottom));
+  padding-left:max(6px,env(safe-area-inset-left,0px));
+  padding-right:max(6px,env(safe-area-inset-right,0px));
+}
+/* Existing home-screen installs use a translucent status bar. Reserve room
+   even if WebKit briefly supplies zero insets when restoring the app. */
+@media(orientation:portrait){
+  html.nd-ios-installed body.mode-iphone main{
+    padding-top:max(54px,var(--nd-top));
+    padding-bottom:max(24px,var(--nd-bottom));
+  }
 }
 body.mode-iphone .flight-footer #thumb{padding-bottom:5px;flex-shrink:0}
-/* The selected fire-side button uses dark text on its light background. */
 body.mode-iphone #fire-side[aria-pressed=true]{color:#102b36}
+body.mode-iphone #overlay{align-items:safe center;justify-content:center;overflow:hidden}
+body.mode-iphone #overlay .card{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+/* Keep the launch control visible on short portrait phones as well. */
+@media(orientation:portrait) and (max-height:700px){
+  body.mode-iphone #overlay{padding:5px}
+  body.mode-iphone:not(.intermission) #overlay .card h1{font-size:clamp(25px,5vh,34px);margin:2px 0 7px;letter-spacing:-1px}
+  body.mode-iphone:not(.intermission) #overlay .card .ship-icon{display:none}
+  body.mode-iphone:not(.intermission) #overlay .card .eyebrow{display:none}
+  body.mode-iphone:not(.intermission) #overlay .card p{font-size:13px!important;line-height:1.25;margin:0 0 7px}
+  body.mode-iphone:not(.intermission) #overlay .card #hint{display:none}
+  body.mode-iphone #overlay .card .primary{padding:8px 10px;font-size:16px}
+  body.mode-iphone #overlay .loadout-buttons{margin-top:5px;gap:5px}
+  body.mode-iphone #overlay .loadout-buttons .hangar-link{padding:5px;font-size:11px}
+}
+/* A separate landscape arrangement uses the width rather than compressing
+   a tall portrait menu. All gameplay controls and existing menu actions stay. */
+@media(orientation:landscape) and (max-height:600px){
+  body.mode-iphone main{max-width:none;padding-top:max(4px,var(--nd-top));padding-bottom:max(6px,var(--nd-bottom))}
+  html.nd-ios-installed body.mode-iphone main{padding-bottom:max(16px,var(--nd-bottom))}
+  body.mode-iphone header{grid-template-columns:auto minmax(0,1fr) auto;gap:3px 7px;padding-bottom:3px}
+  body.mode-iphone header .brand{grid-column:1;grid-row:1;font-size:15px}
+  body.mode-iphone header .brand small{font-size:8px}
+  body.mode-iphone header .mode-bar{grid-column:2;grid-row:1;justify-content:center}
+  body.mode-iphone header .header-actions{grid-column:3;grid-row:1}
+  body.mode-iphone #mode-hint{display:none}
+  body.mode-iphone .mode-bar button{min-width:44px;min-height:34px;padding:3px 5px;font-size:11px}
+  body.mode-iphone #fire-side{min-height:34px;font-size:10px;padding:3px 5px}
+  body.mode-iphone #crt,body.mode-iphone #sound,body.mode-iphone #records,body.mode-iphone #pause{min-height:36px;height:36px;min-width:32px;padding:0 5px;font-size:10px}
+  body.mode-iphone #pause{font-size:17px;width:32px}
+  body.mode-iphone .hud{padding:3px 3px 4px}
+  body.mode-iphone .hud label{font-size:9px}
+  body.mode-iphone .hud strong,body.mode-iphone .hud .record strong{font-size:18px}
+  body.mode-iphone .wave{padding-bottom:2px;font-size:10px}
+  body.mode-iphone .stage-info{grid-template-columns:auto minmax(0,1fr) auto;gap:4px;padding-bottom:3px;font-size:10px}
+  body.mode-iphone #theme-name{grid-column:1;grid-row:1}
+  body.mode-iphone #power-status{grid-column:2;grid-row:1;height:14px;min-height:14px;max-height:14px;line-height:14px;font-size:10px;display:block;white-space:nowrap;text-overflow:ellipsis}
+  body.mode-iphone #atomic-status{grid-column:3;grid-row:1}
+  body.mode-iphone .flight-footer{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px}
+  body.mode-iphone .flight-footer .combat-hud{min-height:44px;padding:2px 5px;border-radius:0 0 7px 7px}
+  body.mode-iphone .flight-footer #thumb{min-height:44px;padding:3px 4px;gap:2px!important}
+  body.mode-iphone .flight-footer #thumb>span{font-size:11px}
+  body.mode-iphone .flight-footer #thumb small,body.mode-iphone .flight-footer #thumb #ship-status{font-size:9px!important}
+  body.mode-iphone #super-fire{min-height:40px;min-width:50px}
+  body.mode-iphone #overlay{padding:5px}
+  body.mode-iphone:not(.intermission) #overlay .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;align-items:center;gap:5px 14px;max-width:750px;padding:3px}
+  body.mode-iphone:not(.intermission) #overlay .card .eyebrow,body.mode-iphone:not(.intermission) #overlay .card .ship-icon,body.mode-iphone:not(.intermission) #overlay .card #hint{display:none}
+  body.mode-iphone:not(.intermission) #overlay .card h1{grid-column:1;grid-row:1;font-size:clamp(25px,6.8vh,38px);margin:0;letter-spacing:-1px;line-height:1.02}
+  body.mode-iphone:not(.intermission) #overlay .card p{grid-column:1;grid-row:2;font-size:12px!important;line-height:1.25;margin:0}
+  body.mode-iphone:not(.intermission) #overlay .card #play{grid-column:2;grid-row:1;min-height:44px;padding:8px 12px;font-size:17px}
+  body.mode-iphone:not(.intermission) #overlay .loadout-buttons{grid-column:2;grid-row:2;margin:0;gap:5px}
+  body.mode-iphone #overlay .loadout-buttons .hangar-link{font-size:11px;padding:4px 5px;min-height:44px}
+  body.mode-iphone.intermission #overlay .card{max-width:700px}
+  body.mode-iphone.intermission #overlay .card h1{font-size:24px}
+}
