@@ -629,3 +629,31 @@ body.mode-iphone .panel-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;oversc
 #dock-status .dock-ship{display:grid;place-items:center}.dock-ship .mini-ship{width:40px;height:35px;margin:0}#dock-status strong,#dock-status small{display:block;overflow-wrap:anywhere}#dock-status strong{font-size:13px;color:#a4f5e7}#dock-status small{font-size:11px;line-height:1.35;margin-top:3px}
 body.intermission #overlay .card{max-width:560px;scrollbar-gutter:stable;animation:none}body.intermission #title{font-size:clamp(25px,5vh,42px);line-height:1.05;margin:0 0 5px}body.intermission #title::before{display:none}body.intermission #message{font-size:clamp(11px,1.8vh,15px)!important;line-height:1.35;margin:0}body.intermission #overlay .card .eyebrow{font-size:10px;margin:0 0 4px}body.intermission .upgrade-option{min-height:44px}body.intermission .upgrade-option b{font-size:14px}body.intermission .upgrade-option small{font-size:12px}body.intermission #play{min-height:44px}
 @media(orientation:landscape) and (max-height:600px){.dock-readout{padding:4px 8px}.dock-readout small{display:none}body.mode-iphone.intermission #overlay .card{max-width:700px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:4px 9px;align-items:start}body.mode-iphone.intermission #overlay .eyebrow{display:none}body.mode-iphone.intermission #title{grid-column:1;grid-row:1;font-size:23px}body.mode-iphone.intermission #message{grid-column:1;grid-row:2}body.mode-iphone.intermission #dock-status{grid-column:1;grid-row:3;margin:0}body.mode-iphone.intermission #upgrade-area{grid-column:2;grid-row:1 / span 3;margin:0}body.mode-iphone.intermission #play{grid-column:2;grid-row:4;padding:7px 10px}body.mode-iphone.intermission .command-actions{grid-column:1;grid-row:4;margin:0}body.mode-iphone.intermission .upgrade-option{min-height:40px;padding:4px 6px}body.mode-iphone.intermission .upgrade-option b{font-size:12px}body.mode-iphone.intermission .upgrade-option small{font-size:10px}}
+
+/* 2.2.8 — Custom Fleet: static CRT layers and expanded appearance editor. */
+body.crt-retro #arena::after{display:block;background:repeating-linear-gradient(to bottom,transparent 0 3px,rgba(0,0,0,.34) 3px 5px);opacity:1}
+body.crt-classic #arena::after{display:block;background:radial-gradient(ellipse at center,transparent 48%,rgba(3,4,15,.32) 85%,rgba(0,0,0,.57) 100%),repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.49) 2px 4px),repeating-linear-gradient(to right,rgba(255,45,75,.045) 0 1px,rgba(40,255,170,.045) 1px 2px,rgba(65,100,255,.045) 2px 3px);opacity:1}
+/* Effects never cover the interactive menu or cause input interception. */
+body.crt #overlay:not([hidden]),body.crt #dock-transition:not([hidden]){z-index:4}
+body.crt-classic #arena{box-shadow:inset 0 0 18px #050817,0 0 7px #79c8e622}
+#crt{white-space:nowrap;font-size:clamp(9px,1.6vw,13px)}
+body.mode-iphone #crt{font-size:9px;min-width:34px;padding-left:3px;padding-right:3px}
+.custom-preview-ship.aura-crown{border-style:dotted;border-width:4px;box-shadow:0 0 9px var(--aura)}
+.custom-preview-ship.aura-radar{border-style:solid;background:conic-gradient(from 15deg,transparent 0 65%,#71ffd125 85%,transparent 100%)}
+.custom-preview-ship.aura-diamond{border-radius:16%;outline:1px dashed var(--aura);outline-offset:5px}
+.custom-preview-ship.aura-eclipse{border-width:3px;border-right-color:transparent;box-shadow:0 0 9px var(--aura)}
+.custom-preview-ship.aura-rune{border-style:dashed;outline:1px dotted var(--aura);outline-offset:4px}
+.custom-preview-ship.trail-comet::after{height:25px;clip-path:polygon(0 0,100% 0,50% 100%)}
+.custom-preview-ship.trail-pulse::after{width:13px;left:44%;height:24px;background:repeating-linear-gradient(to bottom,var(--trail) 0 3px,transparent 3px 8px)}
+.custom-preview-ship.trail-frost::after{background:repeating-linear-gradient(to bottom,var(--trail) 0 4px,transparent 4px 7px);opacity:.65}
+.custom-preview-ship.trail-crimson::after{height:22px;clip-path:polygon(0 0,100% 0,50% 100%)}
+.custom-preview-ship.trail-twin::after{width:10px;left:45%;height:21px;background:linear-gradient(to right,var(--trail) 0 25%,transparent 25% 75%,var(--trail) 75%)}
+.cosmetic-nav{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.cosmetic-nav button{flex:1 1 auto;min-height:38px;padding:5px 8px;border:1px solid #405875;border-radius:7px;background:#15243a;color:#b9fff3;font-size:12px;font-weight:700}.panel-scroll h3[id^=cos-]{scroll-margin-top:8px}.panel-scroll h3[id^=cos-] small{color:#9ab1c9;font-size:11px;margin-left:5px}
+@media(prefers-reduced-motion:reduce){body.crt-retro #arena::after,body.crt-classic #arena::after{opacity:.8}}
+
+/* 2.2.9: difficulty selector in existing scrollable dialog, no arena changes. */
+.difficulty-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.difficulty-tab{min-width:0;min-height:44px;padding:8px 4px;font-weight:800;font-size:clamp(11px,3vw,15px);color:#c4d3ec;background:#142138;border:1px solid #43566e;border-radius:9px;cursor:pointer}
+.difficulty-tab.selected{border-color:#99f2e6;background:#1c3943;color:#c0fff3;box-shadow:inset 0 0 0 1px #99f2e6}
+.difficulty-tab[data-difficulty="hard"].selected,.difficulty-tab[data-record-difficulty="hard"].selected{color:#ffc6bd;border-color:#ff937b;background:#3b2635;box-shadow:inset 0 0 0 1px #ff937b}
+.difficulty-desc{font-size:13px;line-height:1.4;color:#b8c9e3;margin:6px 0 16px}

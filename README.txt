@@ -38,3 +38,9 @@ Squadron Reinforcement is offered between levels until rank 3. Each rank extends
 
 2.2.7 — Docking Bay
 Campaign levels (including boss levels) now end with a 1.65-second carrier approach and docking animation, followed by the service bay with current ship, evolution, shields, wingmen, superweapon and next-sector briefing. Select one existing run upgrade, then launch with a 1.15-second departure animation. Both sequences can be skipped; reduced-motion preferences bypass them. Combat and timers pause during docking, service and launch. Survival remains continuous with its existing automatic upgrades. No changes to saved-data keys, arena dimensions or combat balance.
+
+2.2.8 — Custom Fleet
+CRT button cycles Modern (off), Retro (visible scanlines), Classic CRT (stronger scanlines, RGB stripe texture and vignette). Settings persist; old CRT-on maps to Retro. No flicker or per-frame CRT calculations. Command Center > Customize offers 18 hull colors, 12 exhaust choices, 10 auras, 7 armor patterns and 8 cockpit lights. All are available immediately, cosmetic only, and saved per ship. Existing designs migrate with factory armor and cockpit defaults. Arena sizing, gameplay, saves and docking sequence retained. Keep sector artwork in the repository.
+
+2.2.9 — Difficulty
+Command Center > Mode & difficulty: Easy (identical to 2.2.8), Medium, Hard. Each game mode/difficulty has its own leaderboard. Existing scores stay under Easy; unlocks and cosmetics remain shared. Difficulty may only change before a run. Medium/Hard have faster, more frequent enemies, tougher bosses, slower pickup and wingman spawns, shorter base pickup durations, and atomic thresholds of 2,000/3,000 points. Level goals and earned upgrade bonuses are unchanged. Upload all files in this archive to the existing GitHub Pages folder, keeping sector artwork.
