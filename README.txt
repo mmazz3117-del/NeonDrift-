@@ -1,4 +1,4 @@
-NEON DRIFT 2.3.2 — FLEET PROGRESS
+NEON DRIFT 2.3.3 — ALIEN FRONTS
 
 Hangar and Preflight ship selection now show ships unlocked, highest single-flight score across modes/difficulties, lifetime boss victories, next unlock milestones and current/required progress for locked ships. No currency or changes to existing unlock rules or saved data. Upload all 11 files to the same GitHub Pages root; retain existing sector art.
 
@@ -55,3 +55,6 @@ CRT button cycles Modern (off), Retro (visible scanlines), Classic CRT (stronger
 
 2.2.9 — Difficulty
 Command Center > Mode & difficulty: Easy (identical to 2.2.8), Medium, Hard. Each game mode/difficulty has its own leaderboard. Existing scores stay under Easy; unlocks and cosmetics remain shared. Difficulty may only change before a run. Medium/Hard have faster, more frequent enemies, tougher bosses, slower pickup and wingman spawns, shorter base pickup durations, and atomic thresholds of 2,000/3,000 points. Level goals and earned upgrade bonuses are unchanged. Upload all files in this archive to the existing GitHub Pages folder, keeping sector artwork.
+
+2.3.3 — ALIEN FRONTS
+Four fictional enemy factions, each with a named commander at its existing fifth-sector boss encounter. Sector arrival cards show the faction, objective, hazard, and boss target. Preflight introduces the first mission; the upgrade bay identifies the next front and defeated commander. The four-front arc repeats after level 20, preserving endless progression, existing enemy patterns, scoring, save data, and difficulty rules. No additional artwork is required.

@@ -602,7 +602,7 @@ function renderSetup(){
   else{
     $('panel-title').textContent='Ready for launch';$('panel-sub').textContent='Review your flight configuration. Launch only when you are ready.';
     const item=(i,label,value)=>'<button type="button" class="command-tile setup-review-tile" data-setup-edit="'+i+'"><span><small>'+label+'</small><strong>'+value+'</strong></span><span>Edit ›</span></button>';
-    $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(sh)+'</div><div><small>FLIGHT CONFIGURATION</small><strong>'+sh.name+' · MK '+sh.mark+'</strong><span>'+paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0]+'</span></div></div><div class="command-grid">'+item(0,'Difficulty',tuning().name)+item(1,'Game mode',flightModes[flightMode].name)+item(2,'Fighter',sh.name)+item(3,'Superweapon',weapon.name)+'</div><p class="setup-note">Starting shields: '+maxLives()+' · Records tracked separately for '+flightModes[flightMode].name+' / '+tuning().name+'.</p>';
+    $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(sh)+'</div><div><small>FLIGHT CONFIGURATION</small><strong>'+sh.name+' · MK '+sh.mark+'</strong><span>'+paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0]+'</span></div></div><div class="command-grid">'+item(0,'Difficulty',tuning().name)+item(1,'Game mode',flightModes[flightMode].name)+item(2,'Fighter',sh.name)+item(3,'Superweapon',weapon.name)+'</div><p class="setup-note">Starting shields: '+maxLives()+' · Records tracked separately for '+flightModes[flightMode].name+' / '+tuning().name+'.</p><div class="mission-brief"><strong>FIRST MISSION · '+alienFactions[0].name.toUpperCase()+'</strong><span>'+alienFactions[0].brief+' Target: '+alienFactions[0].commander+' (Level 5).</span></div>';
   }
   $('panel-content').innerHTML=stepBar+$('panel-content').innerHTML;
   $('setup-back').textContent=setupStep===0?'Cancel':'← Back';
@@ -653,12 +653,20 @@ const bossTypes=[
  {name:'DREADNOUGHT',color:'#ff8d79',pattern:'barrage',hint:'AVOID THE FIVE-WAY BARRAGE'},
  {name:'VOID HYDRA',color:'#b8ff85',pattern:'cross',hint:'WATCH THE CROSSING SHOTS'}
 ];
+// Campaign flavor follows the existing five-sector boss cadence. No combat tuning changes.
+const alienFactions=[
+ {name:"Vek’tar Legion",commander:'Warlord Krazek',brief:'Break the invasion fleet.',orders:['Break the outer defense.','Clear the scout screen.','Cut through the blockade.','Open a path to the flagship.','Destroy the Legion flagship.']},
+ {name:'Prism Dominion',commander:'Queen Veyra',brief:'Shatter the crystal fleet.',orders:['Enter Dominion territory.','Break the patrol line.','Clear the defense corridor.','Close in on the royal fleet.','Destroy the royal flagship.']},
+ {name:'Iron Swarm',commander:'Admiral Draxx',brief:'Stop the armored armada.',orders:['Intercept the Swarm.','Break their escort line.','Clear the supply route.','Reach the command carrier.','Destroy the armored flagship.']},
+ {name:'Void Collective',commander:'Overlord Nyx',brief:'Drive back the Void fleet.',orders:['Enter the Void front.','Clear the first defense.','Break the enemy screen.','Reach the Void command fleet.','Destroy the final flagship.']}
+];
+function campaignAt(n){const block=Math.floor((n-1)/5),stage=(n-1)%5;const faction=alienFactions[block%alienFactions.length];return {faction,stage,bossLevel:(block+1)*5,shipClass:bossTypes[block%bossTypes.length].name,order:faction.orders[stage]};}
 function evolveShip(){gunPickups++;const next=gunPickups>=9?3:gunPickups>=5?2:gunPickups>=2?1:0;if(next>shipTier){shipTier=next;notify('SHIP EVOLVED · '+tierNames[shipTier]);sfx('level')}}
 function startBoss(){
   const maxHp=Math.round(Math.min(80,36+8*(Math.floor(level/5)-1))*tuning().bossHp),kind=(Math.floor(level/5)-1)%bossTypes.length,type=bossTypes[kind];
-  boss={x:w/2,y:Math.min(110,h*.3),hp:maxHp,maxHp,t:0,attack:3,warning:false,aim:x,pattern:0,kind,type,lanes:[],phase:1,turrets:[],reinforce:5};
+  boss={x:w/2,y:Math.min(110,h*.3),hp:maxHp,maxHp,t:0,attack:3,warning:false,aim:x,pattern:0,kind,type,commander:campaignAt(level).faction.commander,lanes:[],phase:1,turrets:[],reinforce:5};
   closeSectorBanner();sectorWarp=0;resetEvents();objects=objects.filter(o=>o.kind!=='rock'&&o.kind!=='invader'&&o.kind!=='portal');bullets=[];enemyShots=[];fireTime=0;invuln=Math.max(invuln,2);
-  notify('WARNING · '+type.name+' INBOUND');sfx('boss');
+  notify('BOSS INBOUND · '+boss.commander.toUpperCase());sfx('boss');
 }
 function damageTurret(t,damage){if(!boss||t.hp<=0)return;const old=t.hp;t.hp=Math.max(0,t.hp-damage);chargeSuper((old-t.hp)*3);burst(boss.x+t.dx,boss.y+6,boss.type.color,t.hp?5:22);if(!t.hp){notify('WEAPON SYSTEM DESTROYED');sfx('atomic')}}
 function bossDamage(damage){
@@ -719,7 +727,12 @@ const themes=[
 let sectorSpawn=5,sectorBannerTime=0,sectorWarp=0,gravityPulse=0,sectorSpecialIndex=0;
 function sectorIndex(){return (level-1)%themes.length}
 function openSector(){sectorSpawn=6;sectorSpecialIndex=0;gravityPulse=0;sectorWarp=reducedMotion?0:1.5;sectorBannerTime=4;
-  $('sector-banner-name').textContent=theme().name;$('sector-banner-brief').textContent=theme().brief;$('sector-banner').hidden=false;
+  const mission=campaignAt(level);
+  $('sector-banner-faction').textContent='SECTOR '+level+' · '+mission.faction.name.toUpperCase();
+  $('sector-banner-name').textContent=theme().name;
+  $('sector-banner-brief').textContent=mission.order+' '+theme().hazard+'.';
+  $('sector-banner-target').textContent=(mission.stage===4?'BOSS SECTOR · ':'TARGET · ')+mission.faction.commander.toUpperCase()+(mission.stage===4?'':' · LEVEL '+mission.bossLevel);
+  $('sector-banner').hidden=false;
   sfx('warp');
 }
 function closeSectorBanner(){sectorBannerTime=0;$('sector-banner').hidden=true}
@@ -784,7 +797,7 @@ function openUpgradeBay(){
   state='intermission';$('dock-transition').hidden=true;$('records').disabled=false;
   document.body.classList.toggle('intermission',true);
   const nextTheme=themes[level%themes.length];
-  overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?'Boss defeated · ':'')+'Sector '+level+' cleared · '+Math.floor(score-stageTotalStart).toLocaleString()+' points earned\nNext: '+nextTheme.name+' · '+nextTheme.hazard,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
+  overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?campaignAt(level).faction.commander+' defeated · ':'')+'Sector '+level+' cleared · '+Math.floor(score-stageTotalStart).toLocaleString()+' points earned\nNext: '+nextTheme.name+' · '+campaignAt(level+1).faction.name,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
   $('dock-status').innerHTML='<div class="dock-ship">'+shipArt(activeShip)+'</div><div><strong>'+activeShip.name+' · MK '+activeShip.mark+'</strong><small>Evolution '+['I','II','III','IV'][shipTier]+' · '+lives+'/'+maxLives()+' shields · Wingmen '+wingmen.length+'/3</small><small>'+superChoice.name+' · '+Math.floor(superCharge)+'% charged · '+flightModes[flightMode].name+'</small></div>';
   $('dock-status').hidden=false;prepareUpgrades();audioGate();sfx('level');sceneDirty=true;hud();
 }
@@ -906,7 +919,7 @@ function hud(){
   document.body.classList.toggle('boss-active',bossAlive);
   hudText('ship-status',activeShip.name.toUpperCase()+' · EVOLUTION '+['I','II','III','IV'][shipTier]+(shipTier?' · '+tierNames[shipTier]:'')+(tierGoal?' · GUNS '+gunPickups+'/'+tierGoal:' · FULLY EVOLVED')+(Object.keys(runUpgrades).length?' · '+Object.values(runUpgrades).reduce((a,b)=>a+b,0)+' UPGRADES':''));
   if($('boss-panel').hidden!==!bossAlive)$('boss-panel').hidden=!bossAlive;
-  if(boss){const hp=boss.hp/boss.maxHp*100;hudText('boss-name',boss.type.name+' · PHASE '+boss.phase+'/3');hudWidth('boss-health',hp+'%');hudAttr('boss-meter','aria-valuenow',String(Math.round(hp)));hudText('boss-health-text',boss.hp+' / '+boss.maxHp);hudText('boss-warning',boss.warning?'LOCK ON · MOVE AWAY FROM GOLD LINE(S)':(boss.phase===3?'CORE OVERLOAD · KEEP MOVING':boss.phase===2?'TARGET SIDE WEAPONS OR CORE':boss.type.hint)+' · AUTO-FIRE')}
+  if(boss){const hp=boss.hp/boss.maxHp*100;hudText('boss-name',boss.commander.toUpperCase()+' · PHASE '+boss.phase+'/3');hudWidth('boss-health',hp+'%');hudAttr('boss-meter','aria-valuenow',String(Math.round(hp)));hudText('boss-health-text',boss.hp+' / '+boss.maxHp);hudAttr('boss-name','title',boss.type.name+' · '+campaignAt(level).faction.name);hudText('boss-warning',boss.warning?'LOCK ON · MOVE AWAY FROM GOLD LINE(S)':(boss.phase===3?'CORE OVERLOAD · KEEP MOVING':boss.phase===2?'TARGET SIDE WEAPONS OR CORE':boss.type.hint)+' · AUTO-FIRE')}
   const earned=levelEarned(),goal=levelTarget(),progress=Math.min(earned/goal,1),nearEnd=!boss&&progress>=.9-1e-10&&!['intermission','docking','launching','over'].includes(state);
   document.body.classList.toggle('near-finish',nearEnd);
   hudText('finish-cue',bossAlive?'BOSS FIGHT':nearEnd?'ALMOST THERE!':['intermission','docking','launching'].includes(state)?'COMPLETE!':'');
@@ -1142,12 +1155,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.3.2 · FLEET PROGRESS';
+if(versionLabel)versionLabel.textContent='V2.3.3 · ALIEN FRONTS';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.3.2';
+const APP_VERSION='2.3.3';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);

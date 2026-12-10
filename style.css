@@ -695,3 +695,11 @@ body.mode-iphone #crt{font-size:9px;min-width:34px;padding-left:3px;padding-righ
 .fleet-explain{display:block;margin-top:10px;color:#bdcce2;font-size:11px;line-height:1.4}
 .ship-choice:disabled .fleet-requirement{opacity:1}
 @media(max-width:360px){.fleet-summary{padding:8px}.fleet-stat{padding:7px}.fleet-stat-grid{gap:5px}.fleet-numbers{font-size:11px}.fleet-summary-head{font-size:11px}}
+
+/* v2.3.3: compact, readable mission text inside the existing arrival banner. */
+#sector-banner-faction{font-weight:700;letter-spacing:.35px;color:#dceaff}
+#sector-banner-target{color:#ffe29b;font-weight:700;margin-top:5px;letter-spacing:.25px}
+#sector-banner-brief{overflow-wrap:anywhere}
+.mission-brief{margin-top:12px;padding:10px 12px;border:1px solid #45647c;border-radius:8px;background:#122339;color:#dceaff;font-size:13px;line-height:1.4}
+.mission-brief strong,.mission-brief span{display:block}.mission-brief strong{color:#99f2e6;font-size:12px;letter-spacing:.25px;margin-bottom:4px}
+@media(max-height:600px) and (orientation:landscape){#sector-banner{padding:4px 10px;top:3%}#sector-banner strong{font-size:19px;margin:2px 0}#sector-banner span,#sector-banner small{font-size:11px;line-height:1.2}#sector-banner-target{margin-top:3px}}
