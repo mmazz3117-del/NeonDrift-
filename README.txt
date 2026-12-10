@@ -1,3 +1,7 @@
+NEON DRIFT 2.3.1 — CARRIER APPROACH
+
+Docking and departure animations default to On, including with system Reduce Motion (restrained motion). Toggle in Command Center > Settings > Docking animations. Approach now lasts 3.2 seconds and launch 2.6 seconds; the skip action is enabled after 0.65 seconds. Combat and run timers stay frozen through the entire transition and upgrade bay. Survival remains continuous. Upload all 11 files to the same GitHub Pages root, retaining any existing sector artwork and local saves.
+
 NEON DRIFT 2.3.0 — PREFLIGHT
 New flight: choose difficulty, game mode, ship, superweapon and review before launch. Saved choices are preselected; cancel returns without starting a flight. Restart saves the current run and opens setup. Existing gameplay and layout are unchanged. Upload all 11 files to your existing GitHub Pages root; retain sector art.
 

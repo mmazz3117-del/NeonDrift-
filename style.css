@@ -672,3 +672,6 @@ body.mode-iphone #crt{font-size:9px;min-width:34px;padding-left:3px;padding-righ
 .setup-progress .current{color:#b9fff3}.setup-progress .current b{background:#99f2e6;color:#102b36;border-color:#99f2e6}.setup-progress .complete b{color:#99f2e6;border-color:#699c97}
 .setup-difficulties{grid-template-columns:1fr}.prepare-flight{margin-top:12px;margin-bottom:0}.setup-review-tile>span:first-child{flex:1;min-width:0}.setup-review-tile>span:last-child{font-size:11px;color:#b7c8de;flex-shrink:0}.setup-note{margin:12px 0 0;font-size:12px;color:#b7c8de}
 @media(orientation:landscape) and (max-height:600px){.setup-progress{margin-bottom:6px}.setup-progress b{width:21px;height:21px}.setup-progress small{font-size:9px}#setup-nav{padding-top:5px;margin-top:5px}#setup-nav button{min-height:44px;padding:5px 10px}.setup-difficulties{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* 2.3.1 — Visible, deliberate carrier transitions; no arena sizing changes. */
+.dock-track{height:4px;border-radius:4px;background:#34465a;margin-top:7px;overflow:hidden}.dock-track i{display:block;height:100%;width:0;background:#a4f5e7;border-radius:4px}#dock-skip:disabled{opacity:.55;pointer-events:none}

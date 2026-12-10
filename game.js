@@ -36,6 +36,12 @@ const soundNotes={dock:[[330,180,.32,0,.13],[420,260,.38,.18,.11],[660,880,.12,.
 function sfx(kind){if(muted||!audioCtx||audioCtx.state!=='running'||document.hidden||state==='paused'||state==='ready')return;try{for(const [from,to,duration,delay,volume] of soundNotes[kind]||[]){if(activeAudioVoices>=MAX_AUDIO_VOICES)break;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),at=audioCtx.currentTime+delay;osc.type=kind==='hit'||kind==='rock'?'triangle':'sine';osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+duration);gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);osc.connect(gain);gain.connect(audioMaster);osc.start(at);osc.stop(at+duration+.02);activeAudioVoices++;osc.onended=()=>{activeAudioVoices=Math.max(0,activeAudioVoices-1);osc.disconnect();gain.disconnect()}}}catch{}}
 $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('neon-drift-muted',String(muted))}catch{}soundUI();if(!muted)unlockAudio();audioGate()});soundUI();
 const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Docking is a game sequence, not a decorative CSS animation. Default on even if
+// the OS requests reduced motion; use restrained motion in that case. Players
+// can explicitly turn the sequence off without changing their system settings.
+let dockingCinematics=true;
+try{dockingCinematics=localStorage.getItem('neon-drift-docking-cinematics')!=='off'}catch{}
+function toggleDockingCinematics(){dockingCinematics=!dockingCinematics;try{localStorage.setItem('neon-drift-docking-cinematics',dockingCinematics?'on':'off')}catch{}}
 const displayStyles=['modern','retro','classic'],displayNames={modern:'Modern',retro:'Retro',classic:'Classic CRT'};
 let displayStyle='modern';try{const saved=localStorage.getItem('neon-drift-display-style');displayStyle=displayStyles.includes(saved)?saved:localStorage.getItem('neon-drift-crt')==='true'?'retro':'modern'}catch{}
 function crtUI(){document.body.classList.toggle('crt',displayStyle!=='modern');document.body.classList.toggle('crt-retro',displayStyle==='retro');document.body.classList.toggle('crt-classic',displayStyle==='classic');const b=$('crt');b.textContent=displayStyle==='modern'?'CRT OFF':displayStyle==='retro'?'RETRO':'CRT MAX';b.setAttribute('aria-pressed',String(displayStyle!=='modern'));b.setAttribute('aria-label','Display style: '+displayNames[displayStyle]+'. Tap to cycle.');b.title='Display: '+displayNames[displayStyle]+' · tap to cycle'}
@@ -489,7 +495,7 @@ function renderHome(){
 function renderHomeSettings(){
   $('panel-title').textContent='Flight settings';$('panel-sub').textContent='These preferences are saved on this device.';
   const toggle=(id,label,value)=>'<button class="command-tile" type="button" data-setting="'+id+'"><span><strong>'+label+'</strong><small>'+value+'</small></span><span>›</span></button>';
-  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','Display style',displayNames[displayStyle])+toggle('graphics','Graphics',graphicsMode==='low'?'Low':'Auto')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+'</div>';
+  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','Display style',displayNames[displayStyle])+toggle('graphics','Graphics',graphicsMode==='low'?'Low':'Auto')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+toggle('dock-cinematics','Docking animations',dockingCinematics?'On · carrier approach & launch':'Off · immediate transitions')+'</div>';
 }
 
 function renderRestart(){
@@ -612,7 +618,7 @@ $('home-menu').addEventListener('click',()=>showPanel('home'));
 $('panel-content').addEventListener('click',e=>{
   const choice=e.target.closest('[data-home]');
   if(choice&&modalKind==='home'&&!choice.disabled){const dest=choice.dataset.home;if(dest==='launch'&&state==='paused'){closePanel(false);$('play').click()}else if(dest==='setup')beginSetup(true);else showPanel(dest);return;}
-  const setting=e.target.closest('[data-setting]');if(setting&&modalKind==='settings'&&['sound','crt','graphics','fire-side'].includes(setting.dataset.setting)){$(setting.dataset.setting).click();renderHomeSettings();}
+  const setting=e.target.closest('[data-setting]');if(setting&&modalKind==='settings'){if(setting.dataset.setting==='dock-cinematics'){toggleDockingCinematics();renderHomeSettings();}else if(['sound','crt','graphics','fire-side'].includes(setting.dataset.setting)){$(setting.dataset.setting).click();renderHomeSettings();}}
 });
 $('panel-content').addEventListener('click',e=>{if(e.target.closest('#confirm-restart'))restartFlight();else if(e.target.closest('#cancel-restart'))closePanel()});
 $('flight-panel').addEventListener('click',e=>{if(e.target===$('flight-panel'))closePanel()});
@@ -733,7 +739,8 @@ function applyTheme(){const t=theme();document.body.style.setProperty('--space-t
 function atomic(){enemyShots=[];if(boss)bossDamage(Math.max(1,Math.floor(boss.maxHp*.2)));let rocks=0,starsCaught=0;for(const o of objects){if(o.dead)continue;if(o.kind==='rock'){o.dead=true;rocks++}else if(o.kind==='star'){o.dead=true;starsCaught++}else if(o.kind==='invader'){o.dead=true;award('invaders');encounterReward(o);if(o.variant==='elite')addBonusPoints(120)}}award('rocks',rocks);award('stars',starsCaught);atomicReady=false;atomicPull=6;magnetTime=Math.max(magnetTime,6);blastTime=1;nextAtomicScore=nextAtomicMilestone();burst(x,shipY(),'#ffe87b',32);sfx('atomic');notify('ATOMIC! '+rocks+' ROCKS · '+starsCaught+' STARS')}
 function checkAtomic(){if(!atomicReady&&score>=nextAtomicScore){atomicReady=true;nextAtomicScore=nextAtomicMilestone();notify('ATOMIC UNLOCKED · CATCH A')}if(atomicReady&&!objects.some(o=>!o.dead&&o.kind==='pickup'&&o.type==='atomic'))objects.push({kind:'pickup',type:'atomic',x:Math.max(24,Math.min(w-24,x)),y:-24,r:20,speed:100,angle:0})}
 // Between-sector cinematics use the existing canvas and frame clock. Gameplay is frozen.
-let dockElapsed=0,dockOrigin=.5,dockDuration=1.65;
+const DOCK_APPROACH_SECONDS=3.2,DOCK_LAUNCH_SECONDS=2.6,DOCK_SKIP_DELAY=.65;
+let dockElapsed=0,dockOrigin=.5,dockDuration=DOCK_APPROACH_SECONDS;
 function finishLevel(){
   if(state!=='playing')return;
   resetCombo();score+=100;runStats.clears++;checkpoint();resetEvents();closeSectorBanner();
@@ -741,11 +748,12 @@ function finishLevel(){
   document.body.classList.toggle('intermission',true);$('pause').disabled=true;$('toast').textContent='';toastTime=0;
   dockOrigin=Math.max(0,Math.min(1,x/w));
   $('overlay').style.display='none';
-  if(reducedMotion){openUpgradeBay();return;}
+  if(!dockingCinematics){openUpgradeBay();return;}
   startDockTransition('docking');hud();
 }
 function startDockTransition(kind){
-  state=kind;dockElapsed=0;dockDuration=kind==='docking'?1.65:1.15;
+  state=kind;dockElapsed=0;dockDuration=kind==='docking'?DOCK_APPROACH_SECONDS:DOCK_LAUNCH_SECONDS;
+  $('dock-skip').disabled=true;$('dock-progress').style.width='0%';
   $('overlay').style.display='none';$('dock-transition').hidden=false;
   $('dock-phase').textContent=kind==='docking'?'SECTOR '+level+' CLEARED · AUTO DOCK':'CLEAR FOR LAUNCH · SECTOR '+(level+1);
   $('dock-caption').textContent=kind==='docking'?'Carrier approach · landing lights active':'Bay doors open · engines online';
@@ -762,7 +770,7 @@ function openUpgradeBay(){
 }
 function beginLaunch(){
   if(state!=='intermission'||!selectedUpgrade||modalKind)return;
-  if(reducedMotion){nextLevel();return;}
+  if(!dockingCinematics){nextLevel();return;}
   $('dock-status').hidden=true;startDockTransition('launching');
 }
 function finishDockTransition(){
@@ -770,8 +778,17 @@ function finishDockTransition(){
   const phase=state;$('dock-transition').hidden=true;$('records').disabled=false;
   if(phase==='docking')openUpgradeBay();else{nextLevel();}
 }
-function tickDock(dt){if(state==='docking'||state==='launching'){dockElapsed+=dt;if(dockElapsed>=dockDuration)finishDockTransition();}}
-$('dock-skip').addEventListener('click',finishDockTransition);
+function tickDock(dt){
+  if(state!=='docking'&&state!=='launching')return;
+  dockElapsed=Math.min(dockDuration,dockElapsed+Math.max(0,dt));
+  const p=dockElapsed/dockDuration,arriving=state==='docking';
+  $('dock-skip').disabled=dockElapsed<DOCK_SKIP_DELAY;
+  hudText('dock-caption',arriving?(p<.25?'Approaching carrier · clearance received':p<.76?'Bay doors open · landing in progress':'Touchdown · securing fighter'):(p<.24?'Engines online · opening bay doors':p<.85?'Lifting off · departing carrier':'Flight path clear · entering next sector'));
+  $('dock-progress').style.width=(p*100).toFixed(1)+'%';
+  if(dockElapsed>=dockDuration)finishDockTransition();
+}
+function skipDockTransition(){if(dockElapsed>=DOCK_SKIP_DELAY)finishDockTransition();}
+$('dock-skip').addEventListener('click',skipDockTransition);
 
 function advanceSurvival(){runStats.clears++;score+=100;checkpoint();const choices=upgrades.filter(u=>u.id!=='repair'&&(runUpgrades[u.id]||0)<u.cap);if(lives<maxLives()&&level%3===0)selectedUpgrade='repair';else selectedUpgrade=choices.length?choices[(level-1)%choices.length].id:'reserve';const name=upgrades.find(u=>u.id===selectedUpgrade)?.name||'Reserve shield';const steering={x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX};nextLevel();({x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX}=steering);notify('WAVE '+level+' · '+name.toUpperCase());}
 function nextLevel(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;vortexFlash=0;$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;encounterClock=Math.min(encounterClock,18);stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
@@ -914,7 +931,7 @@ controls.addEventListener('pointermove',e=>{if(mode==='iphone'||state!=='playing
 function releasePointer(e){if(e.pointerId===activePointer){activePointer=null;dragging=false;lastTouchClientX=null}}
 controls.addEventListener('pointerup',releasePointer);controls.addEventListener('pointercancel',releasePointer);controls.addEventListener('lostpointercapture',releasePointer);
 window.addEventListener('pointerup',releasePointer,{capture:true,passive:true});window.addEventListener('pointercancel',releasePointer,{capture:true,passive:true});
-window.addEventListener('keydown',e=>{if(modalKind){if(e.key==='Escape'){e.preventDefault();closePanel()}else if(e.key==='Tab'){const buttons=[...$('flight-panel').querySelectorAll('button:not(:disabled)')];if(buttons.length){const i=buttons.indexOf(document.activeElement);if(i===-1||(!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus()}}}return}if((state==='docking'||state==='launching')&&e.key==='Escape'){e.preventDefault();finishDockTransition();return}if(e.key===' '&&state==='playing'){e.preventDefault();if(!e.repeat)activateSuper();return}if(e.key===' '&&e.target?.closest?.('button'))return;if(['ArrowLeft','ArrowRight',' ','Escape'].includes(e.key)){e.preventDefault();if((e.key===' '||e.key==='Escape')&&!e.repeat)pause();keys[e.key]=true}});window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('blur',()=>{if(state==='playing')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();audioGate()});
+window.addEventListener('keydown',e=>{if(modalKind){if(e.key==='Escape'){e.preventDefault();closePanel()}else if(e.key==='Tab'){const buttons=[...$('flight-panel').querySelectorAll('button:not(:disabled)')];if(buttons.length){const i=buttons.indexOf(document.activeElement);if(i===-1||(!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus()}}}return}if((state==='docking'||state==='launching')&&e.key==='Escape'){e.preventDefault();if(!e.repeat)skipDockTransition();return}if(e.key===' '&&state==='playing'){e.preventDefault();if(!e.repeat)activateSuper();return}if(e.key===' '&&e.target?.closest?.('button'))return;if(['ArrowLeft','ArrowRight',' ','Escape'].includes(e.key)){e.preventDefault();if((e.key===' '||e.key==='Escape')&&!e.repeat)pause();keys[e.key]=true}});window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('blur',()=>{if(state==='playing')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();audioGate()});
 function burst(px,py,color,n){if(reducedMotion)n=Math.min(n,5);else if(graphicsMode==='low'||qualityStep===2)n=Math.min(n,8);n=Math.min(n,Math.max(0,512-particles.length));for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=40+Math.random()*120;particles.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6,color})}}
 function update(dt){
 if(state!=='playing')return;if(inBonus()){tickWormhole(dt);return}
@@ -1067,16 +1084,18 @@ function drawDockScene(){
   const lane=bw*.25;ctx.fillStyle='#21374c';ctx.fillRect(center-lane,top,lane*2,bh);
   ctx.strokeStyle='#587b8c';ctx.strokeRect(center-lane,top,lane*2,bh);
   ctx.fillStyle='#7299a6';for(let i=0;i<5;i++){const ly=top+bh*(i+.55)/5;ctx.fillRect(center-1,ly,2,Math.max(2,bh*.055))}
-  for(const sign of [-1,1]){for(let i=0;i<5;i++){const ly=top+bh*(i+.45)/5;ctx.fillStyle=(state==='intermission'||(i+Math.floor(p*12))%3!==0)?'#a2f7e3':'#365d65';ctx.fillRect(center+sign*lane-2,ly,4,Math.max(3,bh*.045))}ctx.fillStyle='#ffcb80';ctx.fillRect(center+sign*bw*.39-3,top+bh*.14,6,6);ctx.fillRect(center+sign*bw*.39-3,top+bh*.78,6,6)}
+  for(const sign of [-1,1]){for(let i=0;i<5;i++){const ly=top+bh*(i+.45)/5;ctx.fillStyle=(reducedMotion||state==='intermission'||(i+Math.floor(p*12))%3!==0)?'#a2f7e3':'#365d65';ctx.fillRect(center+sign*lane-2,ly,4,Math.max(3,bh*.045))}ctx.fillStyle='#ffcb80';ctx.fillRect(center+sign*bw*.39-3,top+bh*.14,6,6);ctx.fillRect(center+sign*bw*.39-3,top+bh*.78,6,6)}
   // Doors slide open while arriving / departing, shut after landing.
-  const open=launching?smooth(p/.24):Math.min(smooth(p/.22),1-smooth((p-.82)/.18));
+  const open=launching?smooth(p/.24):Math.min(smooth(p/.22),1-smooth((p-.84)/.16));
   const doorY=top+bh*(launching?.03:.82);
   ctx.fillStyle='#32465b';ctx.fillRect(center-lane,doorY,lane*(1-open),bh*.15);ctx.fillRect(center+lane*open,doorY,lane*(1-open),bh*.15);
   ctx.strokeStyle='#eac98c';ctx.strokeRect(center-lane,doorY,lane*(1-open),bh*.15);ctx.strokeRect(center+lane*open,doorY,lane*(1-open),bh*.15);
-  const approach=smooth(p/.86),departure=smooth((p-.16)/.84);
+  const approach=smooth((p-.13)/.65),departure=smooth((p-.24)/.67);
   const px=launching?center:w*dockOrigin+(center-w*dockOrigin)*approach;
   const py=launching?bayY+(-h*.12-bayY)*departure:shipY()+(bayY-shipY())*approach;
-  const scale=launching?1+.18*departure:1-.18*approach;
+  const scale=reducedMotion?1:(launching?1+.12*departure:1-.12*approach);
+  if(!launching&&p<.78){ctx.save();ctx.strokeStyle='#86c9cf66';ctx.lineWidth=1.5;ctx.setLineDash([5,7]);ctx.beginPath();ctx.moveTo(w*dockOrigin,shipY());ctx.lineTo(center,bayY);ctx.stroke();ctx.restore()}
+  if(!launching&&p>=.78){ctx.strokeStyle='#baffdc';ctx.lineWidth=2;ctx.strokeRect(center-30,bayY-26,60,52)}
   const color=flightCosmetics.paint==='stock'?activeShip.color:paintOptions[flightCosmetics.paint][1];
   ctx.save();ctx.translate(px,py);ctx.scale(scale,scale);
   const thrust=launching?Math.min(1,p*4):1-smooth((p-.65)/.25);
@@ -1094,7 +1113,7 @@ function frame(now){
       if(lastDrawnState==='playing')trackPerformance(elapsed);
       if(dt>0){const steps=Math.ceil(dt/.025),step=dt/steps;for(let i=0;i<steps&&state==='playing';i++)update(step)}
     }else if(lastDrawnState==='playing')resetPerfWindow();
-    if(state==='docking'||state==='launching')tickDock(dt);
+    if((state==='docking'||state==='launching')&&lastDrawnState===state)tickDock(dt);
     if(state==='docking'||state==='launching'||(state==='intermission'&&(sceneDirty||lastDrawnState!==state))){drawDockScene();sceneDirty=false;lastDrawnState=state}
     else if(state==='playing'||sceneDirty||lastDrawnState!==state||(state==='over'&&particles.length)){draw(dt);sceneDirty=false;lastDrawnState=state}
   }
@@ -1103,12 +1122,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.3.0 · PREFLIGHT';
+if(versionLabel)versionLabel.textContent='V2.3.1 · CARRIER APPROACH';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.3.0';
+const APP_VERSION='2.3.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
