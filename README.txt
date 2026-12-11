@@ -1,3 +1,7 @@
+NEON DRIFT 2.3.9 — ENEMY ONSLAUGHT
+
+All modes and difficulties preserve sectors 1–8 and gain a gradual escalation from sector 9 to around sector 19. Reinforcement waves introduce weaving raiders and armored spread-fire gunships; Easy/Medium/Hard formations contain up to 2/3/4 enemies. Late meteor spawn intervals shrink by up to 16/33/48%, hostile speed increases by up to 12/25/40%, and enemy firing intervals shorten. Large orange-cracked two-hit asteroids split into 2/2–3/3 non-recursive drifting fragments. Atomic, Vortex and contact shields destroy them without splitting. Fragments grant 5 bonus base points without superweapon charge or sector progress. Existing progression targets, saves and pickup/recharge settings remain unchanged. Upload all 11 files to the same GitHub Pages root; retain sector artwork.
+
 NEON DRIFT 2.3.8 — REACTOR BALANCE
 
 Superweapon recharge effort varies by weapon and difficulty. Relative to v2.3.7, Easy/Medium/Hard charge requirements: Quantum 1/1.4/1.9x, EMP 1.15/1.55/2.1x, Armada 1.2/1.7/2.3x, Vortex 1.5/2.25/3x, Phoenix 1.4/2/2.7x. Charge meter remains 0–100%; each award is divided by this cost, after existing ship and Reactor Tuning bonuses. No fixed time cooldown; actual recharge depends on combat. Active duration, power, score, atomic thresholds, layouts, unlocks and saves are unchanged. Preflight and Superweapon selection show the selected difficulty’s charge effort. Upload all 11 files to the same GitHub Pages root and retain existing sector art.
