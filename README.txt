@@ -1,3 +1,7 @@
+NEON DRIFT 2.4.1 — CINEMATIC DOCKING
+
+Perspective carrier interior, shaded deck and wall panels, animated airlock and runway lights, scaled extruded fighter hulls retaining selected paint, armor, cockpit and evolution, landing gear, shadows, engine glow and bounded exhaust particles. Docking and launch durations remain 3.2 and 2.6 seconds. Reduced motion removes banking and fast exhaust flicker; low graphics omits optional glow and streaks. Existing skip, docking toggle, gameplay and save data are unchanged. Upload all 11 files to the same GitHub Pages root; retain existing sector art.
+
 NEON DRIFT 2.4.0 — ARCADE CLASSICS
 
 From sector 9, existing reinforcement slots rotate through raiders, telegraphed one-pass dive formations, armored gunships with a bright central weak point (+1 direct bullet damage), and split carriers which release two non-firing drifting drones when normally destroyed in the upper 72% of the arena. Drones award 5 bonus base points, not sector progress or reactor charge; force clears do not split carriers. Special formations wait during invasion/meteor events or active Vortex; every fourth wave adds 4/3/2.5 seconds of breathing room on Easy/Medium/Hard. Existing meteor rates, level targets, difficulty scoring and power-up settings are unchanged. Upload all 11 files to the existing GitHub Pages root and retain sector artwork.
