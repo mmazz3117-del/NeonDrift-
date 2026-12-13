@@ -1,3 +1,7 @@
+NEON DRIFT 2.4.2 — FLEET SUPPORT
+
+Independent attack, defense and salvage support drones seek hostiles, intercept nearby hostile shots, or collect stars. Maximum two temporary drones; matching pickup refreshes its timer, a third type replaces shortest remaining. First support pickup after 12/14.4/17.4 seconds; later every 30/36/43.5 seconds (outside bosses), rotating attack, defense, salvage, overdrive, fleet beacon. Drone base lifetime 24/22/19 seconds (Easy/Medium/Hard), plus 6 seconds per Drone bay rank. Overdrive grants 28% shorter firing interval for 8/7/6 seconds, and provides a basic gun if unarmed. Fleet beacon refreshes escorts and recruits one if room. Streaks of 15/30/50 kills award 150/300/500 base bonus points scaled by difficulty, without advancing sector or Atomic charge. Four new achievements and lifetime counters. Combat difficulty and existing power-ups, ships, docking, records and controls retained. Upload all 11 files; retain existing sector art.
+
 NEON DRIFT 2.4.1 — CINEMATIC DOCKING
 
 Perspective carrier interior, shaded deck and wall panels, animated airlock and runway lights, scaled extruded fighter hulls retaining selected paint, armor, cockpit and evolution, landing gear, shadows, engine glow and bounded exhaust particles. Docking and launch durations remain 3.2 and 2.6 seconds. Reduced motion removes banking and fast exhaust flicker; low graphics omits optional glow and streaks. Existing skip, docking toggle, gameplay and save data are unchanged. Upload all 11 files to the same GitHub Pages root; retain existing sector art.

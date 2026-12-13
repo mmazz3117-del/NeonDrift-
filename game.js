@@ -57,6 +57,7 @@ function resize(){
     for(const o of objects){o.x=o.x/old*w;o.y=o.y/oldH*h}
     for(const b of bullets){b.x=b.x/old*w;b.y=b.y/oldH*h}
     for(const e of enemyShots){e.x=e.x/old*w;e.y=e.y/oldH*h}
+    for(const d of supportDrones){d.x=d.x/old*w;d.y=d.y/oldH*h}
     if(boss){boss.x=boss.x/old*w;boss.aim=boss.aim/old*w;boss.lanes=boss.lanes.map(lane=>lane/old*w);boss.y=Math.min(110,h*.3)}
     // A mobile drag uses incremental CSS-pixel deltas; keep capture through viewport reflow.
     if(mode!=='iphone'){activePointer=null;dragging=false;}sceneDirty=true;
@@ -107,7 +108,7 @@ const guns={pulse:{name:'PULSE',label:'P',color:'#94f2e5',interval:.38},rapid:{n
   lightning:{name:'LIGHTNING',label:'Z',color:'#a8d8ff',interval:.48},
   drone:{name:'DRONES',label:'D',color:'#c4ffa0',interval:.34}
 };
-const boosts={atomic:{name:'ATOMIC',label:'A',color:'#ffe87b'},shield:{name:'SHIELD',label:'S',color:'#7cdbff'},slow:{name:'SLOW',label:'T',color:'#9db3ff'},magnet:{name:'MAGNET',label:'M',color:'#ffb2df'},wingman:{name:'WINGMAN',label:'W+',color:'#a6ffe7'}};
+const boosts={atomic:{name:'ATOMIC',label:'A',color:'#ffe87b'},shield:{name:'SHIELD',label:'S',color:'#7cdbff'},slow:{name:'SLOW',label:'T',color:'#9db3ff'},magnet:{name:'MAGNET',label:'M',color:'#ffb2df'},wingman:{name:'WINGMAN',label:'W+',color:'#a6ffe7'},attackDrone:{name:'ATTACK DRONE',label:'D+',color:'#83d8ff'},defenseDrone:{name:'DEFENSE DRONE',label:'D◆',color:'#b9a2ff'},salvageDrone:{name:'SALVAGE DRONE',label:'D★',color:'#ffe19a'},overdrive:{name:'OVERDRIVE',label:'O+',color:'#ffad79'},wingBeacon:{name:'FLEET BEACON',label:'W★',color:'#8dffd0'}};
 let level=1,gun='',gunTime=0,fireTime=0,shieldTime=0,slowTime=0,magnetTime=0,pickupSpawn=2,pickupIndex=0,bullets=[];
 let boss=null,bossDefeated=false,enemyShots=[],gunPickups=0,shipTier=0;
 const legendary=['five','missile','laser','lightning','drone'];
@@ -169,6 +170,7 @@ const upgrades=[
   {id:'defense',icon:'◎',name:'Point defense',desc:'+3px projectile interception radius',cap:3},
   {id:'reactor',icon:'⚡',name:'Reactor tuning',desc:'+10% superweapon charge gain',cap:3},
   {id:'squadron',icon:'✦',name:'Squadron reinforcement',desc:'Recruit an escort if space permits; +10s wingman duration per rank',cap:3},
+  {id:'dronebay',icon:'✣',name:'Drone bay',desc:'Deploy an attack drone; +6s support drone duration per rank',cap:3},
   {id:'repair',icon:'♥',name:'Field repair',desc:'Restore one lost shield',cap:99}
 ];
 const superWeapons=[
@@ -253,7 +255,7 @@ function splitAsteroid(o){
 }
 let flightMode='classic';
 const maxLives=()=>flightModes[flightMode].lives;
-const emptyStats=()=>({rocks:0,stars:0,bosses:0,invaders:0,guns:0,legendaries:0,events:0,clears:0,superUses:0,wormholes:0,bonusStars:0,intercepts:0,wingmen:0,minibosses:0,convoys:0});
+const emptyStats=()=>({rocks:0,stars:0,bosses:0,invaders:0,guns:0,legendaries:0,events:0,clears:0,superUses:0,wormholes:0,bonusStars:0,intercepts:0,wingmen:0,minibosses:0,convoys:0,supportDrones:0,droneStars:0,droneIntercepts:0,comboRewards:0});
 const profileKey='neon-drift-evolution-v1';
 const paintOptions={stock:['Factory',null],ice:['Glacier','#9feeff'],ember:['Solar flare','#ff8856'],royal:['Royal violet','#bb91ff'],rose:['Cyber pink','#ff70bd'],gold:['Gold alloy','#ffe08a'],jade:['Emerald','#83ffc0'],ghost:['Ghost white','#e7f1ff'],midnight:['Midnight blue','#5d8cff'],chrome:['Liquid chrome','#b9cadb'],crimson:['Crimson racer','#f44a68'],obsidian:['Obsidian','#53637e'],mint:['Mint frost','#baffdc'],copper:['Copper forge','#d98c63'],ultra:['Ultraviolet','#806aff'],acid:['Acid lime','#b9f85a'],pearl:['Lunar pearl','#fce3f5'],teal:['Deep ocean','#28b8bf']};
 const trailOptions={stock:['Factory flame',null],plasma:['Plasma blue','#51d8ff'],sun:['Solar fire','#ff9b54'],nova:['Magenta nova','#ff6bc9'],ion:['Ion green','#8affae'],prism:['Prismatic','#c9a0ff'],none:['Stealth (off)',null],comet:['Comet tail','#f9eaff'],pulse:['Pulse rings','#ad8bff'],frost:['Cryo mist','#c5faff'],crimson:['Crimson jets','#ff526e'],twin:['Twin lasers','#f7f078']};
@@ -266,7 +268,7 @@ function panelColor(pixels,row,col,base,pattern){const edge=col===0||col===8||pi
 function cosmeticsFor(id){return cleanCosmetics(profile.cosmetics[id]||{})}
 function hullPaint(sh){return paintOptions[cosmeticsFor(sh.id).paint][1]||sh.color}
 let flightCosmetics=cleanCosmetics(),wingmen=[],wingSpawn=18,encounterClock=24,encounterIndex=0;
-function resetFleet(){wingmen=[];wingSpawn=18*tuning().wing;encounterClock=24;encounterIndex=0;flightCosmetics=cosmeticsFor(activeShip.id)}
+function resetFleet(){supportDrones=[];supportClock=12*tuning().wing;supportIndex=0;overdriveTime=0;wingmen=[];wingSpawn=18*tuning().wing;encounterClock=24;encounterIndex=0;flightCosmetics=cosmeticsFor(activeShip.id)}
 // Formation slots belong to individual wingmen for their entire flight.
 // Expiring or refreshing a wingman never reorders the other escorts.
 function wingDuration(){return 35+10*(runUpgrades.squadron||0)}
@@ -286,6 +288,45 @@ function wingPositions(){
     const edgeLift=a.slot===2?0:Math.max(0,step-Math.abs(px-x))*.65;
     return {x:px,y:Math.max(12,y-(a.slot===2?66:24+edgeLift))};
   });
+}
+// Independent, temporary support units. They are not the gun pickup or Armada.
+const supportTypes={attackDrone:{short:'ATK',duration:24,color:'#83d8ff'},defenseDrone:{short:'DEF',duration:24,color:'#b9a2ff'},salvageDrone:{short:'SAL',duration:24,color:'#ffe19a'}};
+let supportDrones=[],supportClock=12,supportIndex=0,overdriveTime=0;
+const droneDuration=type=>Math.round(supportTypes[type].duration*tuning().duration)+6*(runUpgrades.dronebay||0);
+function deployDrone(type){
+  if(!supportTypes[type])return;
+  const ttl=droneDuration(type),same=supportDrones.find(d=>d.type===type);
+  if(same){same.ttl=Math.max(same.ttl,ttl)}else{
+    if(supportDrones.length>=2)supportDrones.splice(supportDrones.indexOf(supportDrones.reduce((a,b)=>a.ttl<b.ttl?a:b)),1);
+    supportDrones.push({type,ttl,x,y:Math.max(16,shipY()-55),phase:Math.random()*6.28,clock:.25,aim:0,flash:0});
+  }
+  runStats.supportDrones++;notify(boosts[type].name+' · '+ttl+'s');sfx('charged');
+}
+function droneTarget(d,filter){let result=null,bestDist=Infinity;for(const o of objects){if(!filter(o)||o.dead||o.y<12||o.y>h-12)continue;const dist=(o.x-d.x)**2+(o.y-d.y)**2;if(dist<bestDist){bestDist=dist;result=o}}return result}
+function supportTick(dt,speed){
+  overdriveTime=Math.max(0,overdriveTime-dt);
+  supportDrones=supportDrones.filter(d=>(d.ttl-=dt)>0);
+  for(const d of supportDrones){
+    d.phase+=dt*1.45;d.flash=Math.max(0,d.flash-dt);d.clock-=dt;
+    const attack=d.type==='attackDrone',defense=d.type==='defenseDrone';
+    let goal=attack?droneTarget(d,o=>hostile(o)&&o.y<shipY()-18):defense?null:droneTarget(d,o=>o.kind==='star');
+    if(attack&&boss&&boss.hp>0)goal=boss;
+    let gx=x+Math.cos(d.phase)*Math.min(w*.26,105),gy=shipY()-65+Math.sin(d.phase)*28;
+    if(goal){gx=goal.x+Math.cos(d.phase)*32;gy=goal.y+(attack?65:0)}
+    gx=Math.max(14,Math.min(w-14,gx));gy=Math.max(16,Math.min(shipY()-24,gy));
+    const dx=gx-d.x,dy=gy-d.y,dist=Math.hypot(dx,dy),step=Math.min(dist,(attack?195:defense?230:215)*dt);
+    if(dist>0){d.x+=dx/dist*step;d.y+=dy/dist*step}d.x=Math.max(12,Math.min(w-12,d.x));d.y=Math.max(12,Math.min(h-12,d.y));
+    if(attack&&goal&&d.clock<=0&&bullets.length<180){const ax=goal.x-d.x,ay=goal.y-d.y,range=Math.hypot(ax,ay);if(range>4&&range<Math.max(260,h*.6)){d.aim=Math.atan2(ax,-ay);bullets.push({x:d.x,y:d.y,vx:ax/range*340,vy:ay/range*340,r:3,color:supportTypes[d.type].color,damage:1});d.clock=1.1;d.flash=.14}}
+    else if(defense&&d.clock<=0){let closest=null,range=115;for(const e of enemyShots){if(e.dead)continue;const r=Math.hypot(e.x-d.x,e.y-d.y);if(r<range){closest=e;range=r}}if(closest&&interceptShot(closest)){runStats.droneIntercepts++;d.aim=Math.atan2(closest.x-d.x,d.y-closest.y);d.flash=.2;d.clock=1.35}}
+    else if(!attack&&!defense&&goal&&d.clock<=0&&Math.hypot(goal.x-d.x,goal.y-d.y)<25){goal.dead=true;award('stars');runStats.droneStars++;burst(goal.x,goal.y,'#ffe19a',8);sfx('star');d.clock=.35;d.flash=.2}
+  }
+  if(!boss&&(supportClock-=dt)<=0){
+    supportClock=30*tuning().wing;
+    if(!objects.some(o=>!o.dead&&o.kind==='pickup'&&(supportTypes[o.type]||o.type==='wingBeacon'||o.type==='overdrive'))){
+      const sequence=['attackDrone','defenseDrone','salvageDrone','overdrive','wingBeacon'];const type=sequence[supportIndex++%sequence.length];
+      objects.push({kind:'pickup',type,x:Math.max(24,Math.min(w-24,x+(Math.random()-.5)*w*.32)),y:-24,r:18,speed:Math.min(92,speed*.75),angle:0});
+    }
+  }
 }
 function fleetTick(dt,speed){
   wingmen=wingmen.filter(a=>(a.ttl-=dt)>0);const positions=wingPositions();
@@ -454,7 +495,11 @@ const achievements=[
   {id:'intercept250',name:'Bullet breaker',desc:'Intercept 250 enemy shots',test:()=>totalStat('intercepts')>=250},
   {id:'fleet10',name:'Squadron leader',desc:'Recruit 10 wingmen',test:()=>totalStat('wingmen')>=10},
   {id:'mini10',name:'Commander hunter',desc:'Defeat 10 mini-bosses',test:()=>totalStat('minibosses')>=10},
-  {id:'convoy10',name:'Salvage ace',desc:'Destroy 10 convoys',test:()=>totalStat('convoys')>=10}
+  {id:'convoy10',name:'Salvage ace',desc:'Destroy 10 convoys',test:()=>totalStat('convoys')>=10},
+  {id:'drone10',name:'Drone commander',desc:'Deploy 10 support drones',test:()=>totalStat('supportDrones')>=10},
+  {id:'droneSalvage50',name:'Star recovery',desc:'Recover 50 stars with salvage drones',test:()=>totalStat('droneStars')>=50},
+  {id:'droneDefense25',name:'Guardian angel',desc:'Intercept 25 shots with defense drones',test:()=>totalStat('droneIntercepts')>=25},
+  {id:'streakRewards10',name:'Arcade ace',desc:'Earn 10 streak rewards',test:()=>totalStat('comboRewards')>=10}
 
 ];
 function persistProfile(){try{localStorage.setItem(profileKey,JSON.stringify(profile))}catch{}}
@@ -485,11 +530,12 @@ function award(kind,count=1){
   if(!count)return 0;
   let earned=0;
   if(kind==='rocks'||kind==='invaders'){
-    const previous=comboMultiplier();let points=0;
+    const previous=comboMultiplier(),previousCount=comboCount;let points=0;
     for(let i=0;i<count;i++){comboCount++;points+=base*comboMultiplier()}
     comboTime=COMBO_TTL;runPeakCombo=Math.max(runPeakCombo,comboCount);
     earned=addFlightPoints(points*scoreMultiplier(),base*count);chargeSuper(count*(kind==='rocks'?8:14));
     if(comboMultiplier()>previous){notify('COMBO '+comboCount+' · ×'+comboMultiplier()+' COMBAT POINTS');sfx('charged')}
+    for(const [threshold,reward] of [[15,150],[30,300],[50,500]])if(previousCount<threshold&&comboCount>=threshold){const bonus=difficultyPoints(reward);score+=bonus;stageStartScore+=bonus;runStats.comboRewards++;notify('STREAK REWARD · '+threshold+' KILLS · +'+pointText(reward));sfx('charged')}
   }else{earned=addFlightPoints(base*count*scoreMultiplier(),base*count);chargeSuper(count*2)}
   runStats[kind]+=count;return earned;
 
@@ -544,10 +590,10 @@ function applyUpgrade(){
     runUpgrades.squadron=Math.min(3,(runUpgrades.squadron||0)+1);
     for(const wing of wingmen)wing.ttl=Math.min(wingDuration(),wing.ttl+10);
     if(wingmen.length<3)reinforce();else notify('SQUADRON REINFORCED · +10s');
-  }else runUpgrades[selectedUpgrade]=(runUpgrades[selectedUpgrade]||0)+1;
+  }else if(selectedUpgrade==='dronebay'){runUpgrades.dronebay=Math.min(3,(runUpgrades.dronebay||0)+1);for(const d of supportDrones)d.ttl=Math.min(droneDuration(d.type),d.ttl+6);deployDrone('attackDrone')}else runUpgrades[selectedUpgrade]=(runUpgrades[selectedUpgrade]||0)+1;
   selectedUpgrade='';upgradeOffers=[];$('upgrade-area').hidden=true;$('play').disabled=false;
 }
-function gunInterval(){const reduction=.15*(runUpgrades.rate||0)+(activeShip.rate||0);return (gun?guns[gun].interval:.3)*Math.max(.45,1-reduction)}
+function gunInterval(){const reduction=.15*(runUpgrades.rate||0)+(activeShip.rate||0);return (gun?guns[gun].interval:.3)*Math.max(.45,1-reduction)*(overdriveTime>0?.72:1)}
 function damageBonus(){return (runUpgrades.damage||0)+(activeShip.damage||0)}
 function steeringFactor(){return 1+.25*(runUpgrades.thrust||0)+(activeShip.steer||0)}
 function showPanel(kind){
@@ -711,7 +757,7 @@ $('panel-content').addEventListener('click',e=>{const edit=e.target.closest('[da
 function renderRecords(){
   updateUnlocks();
   $('panel-title').textContent='Flight records';$('panel-sub').textContent='Saved on this device. Lifetime stats are shared; leaderboards are separated by mode and difficulty. Previous records are preserved under Easy.';
-  const metrics=[['Highest score reached',Math.max(best,profile.peak,Math.floor(score)).toLocaleString()],['Highest level',Math.max(profile.highest,state==='ready'?0:level)],['Bosses defeated',totalStat('bosses')],['Meteors destroyed',totalStat('rocks')],['Stars collected',totalStat('stars')],['Enemy scouts destroyed',totalStat('invaders')],['Legendary pickups',totalStat('legendaries')],['Runs completed',profile.runs],['Superweapons fired',totalStat('superUses')],['Best kill streak',Math.max(profile.peakCombo,runPeakCombo)],['Wormholes entered',totalStat('wormholes')],['Bonus stars',totalStat('bonusStars')],['Shots intercepted',totalStat('intercepts')],['Wingmen recruited',totalStat('wingmen')],['Mini-bosses defeated',totalStat('minibosses')],['Convoys destroyed',totalStat('convoys')]];
+  const metrics=[['Highest score reached',Math.max(best,profile.peak,Math.floor(score)).toLocaleString()],['Highest level',Math.max(profile.highest,state==='ready'?0:level)],['Bosses defeated',totalStat('bosses')],['Meteors destroyed',totalStat('rocks')],['Stars collected',totalStat('stars')],['Enemy scouts destroyed',totalStat('invaders')],['Legendary pickups',totalStat('legendaries')],['Runs completed',profile.runs],['Superweapons fired',totalStat('superUses')],['Best kill streak',Math.max(profile.peakCombo,runPeakCombo)],['Wormholes entered',totalStat('wormholes')],['Bonus stars',totalStat('bonusStars')],['Shots intercepted',totalStat('intercepts')],['Wingmen recruited',totalStat('wingmen')],['Mini-bosses defeated',totalStat('minibosses')],['Convoys destroyed',totalStat('convoys')],['Support drones deployed',totalStat('supportDrones')],['Drone stars recovered',totalStat('droneStars')],['Drone interceptions',totalStat('droneIntercepts')],['Streak rewards',totalStat('comboRewards')]];
   $('panel-content').innerHTML='<div class="record-grid">'+metrics.map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><h3>Difficulty records</h3>'+difficultyChoices(recordDifficulty,'data-record-difficulty')+Object.entries(flightModes).map(([id,m])=>'<h3>'+m.name+' · '+difficulties[recordDifficulty].name+' · Top 10</h3>'+(modeScores(id,recordDifficulty).length?'<ol class="score-list">'+modeScores(id,recordDifficulty).map(r=>'<li><strong>'+r.score.toLocaleString()+'</strong><span>Level '+r.level+' · '+r.ship+'</span></li>').join('')+'</ol>':'<p class="empty-note">Finish a run to add it to this leaderboard.</p>')).join('')+'<h3>Achievements · '+profile.achievements.length+'/'+achievements.length+'</h3><div class="achievement-grid">'+achievements.map(a=>{const has=profile.achievements.includes(a.id);return '<div class="achievement '+(has?'earned':'')+'"><span>'+(has?'✦':'◇')+'</span><div><b>'+a.name+'</b><small>'+a.desc+'</small></div></div>'}).join('')+'</div>';
 }
 function recordRun(){
@@ -898,7 +944,7 @@ function openUpgradeBay(){
   document.body.classList.toggle('intermission',true);
   const nextTheme=themes[level%themes.length];
   overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?campaignAt(level).faction.commander+' defeated · ':'')+'Sector '+level+' cleared · '+Math.floor(score-stageTotalStart).toLocaleString()+' points earned\nNext: '+nextTheme.name+' · '+campaignAt(level+1).faction.name,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
-  $('dock-status').innerHTML='<div class="dock-ship">'+shipArt(activeShip)+'</div><div><strong>'+activeShip.name+' · MK '+activeShip.mark+'</strong><small>Evolution '+['I','II','III','IV'][shipTier]+' · '+lives+'/'+maxLives()+' shields · Wingmen '+wingmen.length+'/3</small><small>'+superChoice.name+' · '+Math.floor(superCharge)+'% charged · '+flightModes[flightMode].name+'</small></div>';
+  $('dock-status').innerHTML='<div class="dock-ship">'+shipArt(activeShip)+'</div><div><strong>'+activeShip.name+' · MK '+activeShip.mark+'</strong><small>Evolution '+['I','II','III','IV'][shipTier]+' · '+lives+'/'+maxLives()+' shields · Wingmen '+wingmen.length+'/3 · Drones '+supportDrones.length+'/2</small><small>'+superChoice.name+' · '+Math.floor(superCharge)+'% charged · '+flightModes[flightMode].name+'</small></div>';
   $('dock-status').hidden=false;prepareUpgrades();audioGate();sfx('level');sceneDirty=true;hud();
 }
 function beginLaunch(){
@@ -924,12 +970,15 @@ function skipDockTransition(){if(dockElapsed>=DOCK_SKIP_DELAY)finishDockTransiti
 $('dock-skip').addEventListener('click',skipDockTransition);
 
 function advanceSurvival(){runStats.clears++;addFlightPoints(100);checkpoint();const choices=upgrades.filter(u=>u.id!=='repair'&&(runUpgrades[u.id]||0)<u.cap);if(lives<maxLives()&&level%3===0)selectedUpgrade='repair';else selectedUpgrade=choices.length?choices[(level-1)%choices.length].id:'reserve';const name=upgrades.find(u=>u.id===selectedUpgrade)?.name||'Reserve shield';const steering={x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX};nextLevel();({x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX}=steering);notify('WAVE '+level+' · '+name.toUpperCase());}
-function nextLevel(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;vortexFlash=0;$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;encounterClock=Math.min(encounterClock,18);stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
+function nextLevel(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;vortexFlash=0;$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;encounterClock=Math.min(encounterClock,18);stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;for(const d of supportDrones){d.x=x;d.y=Math.max(16,shipY()-55)}state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
 function notify(text){$('toast').textContent=text;toastTime=1.6}
 function collect(type){
   if(type==='atomic'){atomic();return}sfx('pickup');
   if(guns[type]){gun=type;gunTime=Math.round(12*tuning().duration)+3*(runUpgrades.duration||0)+(activeShip.duration||0);fireTime=0;runStats.guns++;if(legendary.includes(type))runStats.legendaries++;notify(guns[type].name+' · '+gunTime+'s');evolveShip();updateUnlocks()}
   else if(type==='wingman'){reinforce()}
+  else if(supportTypes[type]){deployDrone(type)}
+  else if(type==='wingBeacon'){if(wingmen.length<3)reinforce();for(const wing of wingmen)wing.ttl=Math.max(wing.ttl,wingDuration());notify('FLEET BEACON · ESCORTS REFRESHED')}
+  else if(type==='overdrive'){overdriveTime=Math.round(8*tuning().duration);if(!gun){gun='pulse';fireTime=0}gunTime=Math.max(gunTime,overdriveTime);notify('OVERDRIVE · '+overdriveTime+'s · FASTER FIRE')}
   else if(type==='shield'){shieldTime=Math.round(10*tuning().duration)+3*(runUpgrades.shield||0)+(activeShip.shield||0);notify('SHIELD · '+shieldTime+'s')}
   else if(type==='slow'){slowTime=Math.round(8*tuning().duration);notify('SLOW MOTION · '+slowTime+'s')}
   else{magnetTime=Math.round(10*tuning().duration);notify('STAR MAGNET · '+magnetTime+'s')}
@@ -1030,7 +1079,7 @@ function hud(){
   hudWidth('progress',(Math.round(progress*10000)/100)+'%');
   hudText('next',bossAlive?'BOSS':flightMode==='survival'?Math.min(Math.floor(earned),goal)+' / '+goal+'s':Math.min(Math.floor(earned),goal).toLocaleString()+' / '+goal.toLocaleString());
   $('power-status').classList?.toggle('event-active',!!eventKind);
-  const active=[];if(wingmen.length)active.push('WINGMEN '+wingmen.length+'/3');if(eventKind)active.push(events[eventKind].name+' '+Math.ceil(eventTime)+'s');if(gunTime>0)active.push(guns[gun].name+' '+Math.ceil(gunTime)+'s');if(shieldTime>0)active.push('SHIELD '+Math.ceil(shieldTime)+'s');if(slowTime>0)active.push('SLOW '+Math.ceil(slowTime)+'s');if(magnetTime>0)active.push('MAGNET '+Math.ceil(magnetTime)+'s');
+  const active=[];if(wingmen.length)active.push('WINGMEN '+wingmen.length+'/3');if(supportDrones.length)active.push('DRONES '+supportDrones.map(d=>supportTypes[d.type].short+' '+Math.ceil(d.ttl)+'s').join(' / '));if(overdriveTime>0)active.push('OVERDRIVE '+Math.ceil(overdriveTime)+'s');if(eventKind)active.push(events[eventKind].name+' '+Math.ceil(eventTime)+'s');if(gunTime>0)active.push(guns[gun].name+' '+Math.ceil(gunTime)+'s');if(shieldTime>0)active.push('SHIELD '+Math.ceil(shieldTime)+'s');if(slowTime>0)active.push('SLOW '+Math.ceil(slowTime)+'s');if(magnetTime>0)active.push('MAGNET '+Math.ceil(magnetTime)+'s');
   hudText('power-status',inBonus()?'WORMHOLE BONUS · +'+pointText(100)+' PER STAR · COMBAT FROZEN':active.join(' · ')||(bossAlive?'AUTO-FIRE ON · STEER UNDER BOSS TO HIT':theme().hazard+' · Catch a gun to auto-fire'));
   hudText('score',Math.floor(score).toLocaleString());hudText('score-label',difficulty==='easy'?'SCORE':'SCORE ×'+tuning().score);hudText('lives',Array.from({length:maxLives()},(_,i)=>i<lives?'◆':'◇').join(' '));hudAttr('lives','aria-label',lives+' shields');
 }
@@ -1079,7 +1128,7 @@ time+=dt;updateEvents(dt);addFlightPoints(dt*5*scoreMultiplier(),dt*5);beamTime=
 invuln=Math.max(0,invuln-dt);gunTime=Math.max(0,gunTime-dt);shieldTime=Math.max(0,shieldTime-dt);slowTime=Math.max(0,slowTime-dt);magnetTime=Math.max(0,magnetTime-dt);if(gunTime===0)gun='';
 if(keys.ArrowLeft||keys.ArrowRight)lastMouseClientX=null;if(keys.ArrowLeft)target-=dt*Math.max(340,w*.85)*steeringFactor();if(keys.ArrowRight)target+=dt*Math.max(340,w*.85)*steeringFactor();target=Math.max(18,Math.min(w-18,target));x+=(target-x)*Math.min(1,dt*20*steeringFactor());
 superTick(dt);portalTick(dt);
-const worldDt=dt*(empActive()?.4:slowTime>0?.48:1), threat=lateThreat(), baseSpeed=(95+Math.min((level-1)*18,flightMode==='survival'?250:135))*tuning().speed, speed=baseSpeed*threat.speed;spawn-=worldDt;starSpawn-=worldDt;pickupSpawn-=dt;sectorTick(dt,worldDt,speed);fleetTick(dt,speed);lateAssault(worldDt,speed,threat);
+const worldDt=dt*(empActive()?.4:slowTime>0?.48:1), threat=lateThreat(), baseSpeed=(95+Math.min((level-1)*18,flightMode==='survival'?250:135))*tuning().speed, speed=baseSpeed*threat.speed;spawn-=worldDt;starSpawn-=worldDt;pickupSpawn-=dt;sectorTick(dt,worldDt,speed);fleetTick(dt,speed);supportTick(dt,speed);lateAssault(worldDt,speed,threat);
 if(!boss&&spawn<=0){spawn=Math.max(flightMode==='survival'?.22:.36,.85-(level-1)*.055)/Math.min(2.3,Math.max(1,w/500))*(eventKind==='meteor'?.56:1)*tuning().spawn*threat.spawn;const split=threat.r>0&&Math.random()<threat.split;objects.push({kind:'rock',x:split?30+Math.random()*(w-60):24+Math.random()*(w-48),y:split?-34:-30,r:split?26+Math.random()*3:13+Math.random()*9,speed:speed*(.85+Math.random()*.25),angle:Math.random()*7,fracture:split?(difficulty==='easy'?2:difficulty==='medium'?(Math.random()<.5?2:3):3):0,hp:split?2:1})}
 if(starSpawn<=0){starSpawn=1.15/Math.min(1.6,Math.max(1,w/500))*(eventKind==='stars'?.34:1);objects.push({kind:'star',x:20+Math.random()*(w-40),y:-20,r:10,speed:baseSpeed*.85,angle:0})}
 if(pickupSpawn<=0){const sequence=['pulse','shield','rapid','slow','spread','five','magnet','missile','shield','laser','slow','lightning','magnet','drone'];const type=sequence[pickupIndex++%sequence.length];pickupSpawn=tuning().pickup;objects.push({kind:'pickup',type,x:Math.max(24,Math.min(w-24,x+(Math.random()-.5)*w*.4)),y:-24,r:18,speed:Math.min(95,speed*.8),angle:0})}
@@ -1144,6 +1193,7 @@ function paintHull(c,pixels,color,glow,cos=null,ship=null){c.shadowColor=glow;c.
   c.fillStyle='#20476a';c.fillRect(-4,-10,8,12);c.fillStyle=cos?cockpitOptions[cos.cockpit][1]:'#b9faff';c.fillRect(-2,-9,3,6);
 }
 // Fixed-size engine effects, no extra particle arrays, blur, or layout reads.
+function drawSupportDrones(){for(const d of supportDrones){const c=supportTypes[d.type].color;ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.aim||0);ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.fillStyle='#152b40';ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(10,3);ctx.lineTo(6,8);ctx.lineTo(-6,8);ctx.lineTo(-10,3);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle=c;ctx.fillRect(-3,-3,6,6);ctx.fillRect(-9,7,4,5);ctx.fillRect(5,7,4,5);ctx.restore();ctx.save();ctx.translate(d.x,d.y);ctx.strokeStyle=c;ctx.globalAlpha=d.flash>0?.95:.35;ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,d.type==='defenseDrone'?17:13,0,Math.PI*2);ctx.stroke();ctx.restore()}}
 function drawWingmen(){const pos=wingPositions();for(let i=0;i<pos.length;i++){const p=pos[i];ctx.save();ctx.translate(p.x,p.y);ctx.scale(.58,.58);drawSprite('wingman-hull',88,0,0,c=>paintHull(c,shipPixels.interceptor,'#a6ffe7','#a6ffe7'));ctx.fillStyle='#8dfbff';ctx.fillRect(-3,17,6,10);ctx.restore()}}
 function drawCosmeticAura(){const type=flightCosmetics.aura;if(type==='none'||reducedMotion||graphicsMode==='low'||qualityStep===2)return;ctx.save();ctx.strokeStyle=auraOptions[type][1];ctx.fillStyle=auraOptions[type][1];ctx.globalAlpha=.45;ctx.lineWidth=1.5;const a=time*1.8;if(type==='halo'){ctx.beginPath();ctx.arc(0,0,38+Math.sin(a)*2,0,Math.PI*2);ctx.stroke()}else if(type==='orbit'){for(const sign of [-1,1]){ctx.beginPath();ctx.ellipse(0,0,38,15,sign*a,0,Math.PI*2);ctx.stroke()}}else if(type==='grid'){ctx.beginPath();for(let i=0;i<=6;i++){const r=i*Math.PI/3+a*.3;ctx.lineTo(Math.cos(r)*39,Math.sin(r)*39)}ctx.stroke()}else if(type==='spark'){for(let i=0;i<6;i++){const r=a+i*Math.PI/3;ctx.fillRect(Math.cos(r)*38-2,Math.sin(r)*30-2,4,4)}}else if(type==='crown'){for(let i=0;i<8;i++){const r=a+i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(r-.12)*29,Math.sin(r-.12)*29);ctx.lineTo(Math.cos(r)*44,Math.sin(r)*44);ctx.lineTo(Math.cos(r+.12)*29,Math.sin(r+.12)*29);ctx.stroke()}}else if(type==='radar'){ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,39,a,a+.7);ctx.closePath();ctx.globalAlpha=.19;ctx.fill()}else if(type==='diamond'){ctx.rotate(a*.35);for(const r of [29,41]){ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.stroke()}}else if(type==='eclipse'){ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,39,a,a+Math.PI*1.45);ctx.stroke();ctx.globalAlpha=.15;ctx.beginPath();ctx.arc(0,0,43,0,Math.PI*2);ctx.stroke()}else{ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke();for(let i=0;i<8;i++){const r=a+i*Math.PI/4;ctx.save();ctx.translate(Math.cos(r)*39,Math.sin(r)*39);ctx.rotate(r);ctx.strokeRect(-3,-3,6,6);ctx.restore()}}ctx.restore()}
 function drawEngine(){
@@ -1209,7 +1259,7 @@ if(!inBonus()&&beamTime>0&&gun==='lightning'){ctx.save();ctx.beginPath();for(con
 for(const e of enemyShots){if(e.dead)continue;drawSprite('hostile-shot:'+e.r,48,e.x,e.y,c=>{const r=e.r;c.strokeStyle='#470c23';c.lineWidth=2;c.fillStyle=HOSTILE_SHOT_COLOR;c.beginPath();c.moveTo(-r,-r);c.lineTo(0,-r*.4);c.lineTo(r,-r);c.lineTo(r*.65,r*.35);c.lineTo(0,r*1.45);c.lineTo(-r*.65,r*.35);c.closePath();c.fill();c.stroke();c.fillStyle='#ffb7c7';c.fillRect(-1.5,-r*.25,3,r*.9)})}
 for(const b of bullets){drawSprite('bullet:'+b.color+':'+b.r,48,b.x,b.y,c=>{c.fillStyle=b.color;c.shadowColor=b.color;c.shadowBlur=10;c.fillRect(-b.r,-7,b.r*2,14)})}ctx.shadowBlur=0;
 for(const p of particles){if(state==='playing'||state==='over'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}ctx.globalAlpha=Math.max(0,p.life/.6);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3)}particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
-if(state!=='ready'&&!inBonus())drawWingmen();
+if(state!=='ready'&&!inBonus()){drawWingmen();drawSupportDrones()}
 if(state!=='ready'){ctx.save();ctx.translate(x,shipY());drawCosmeticAura();drawEngine();if(shipTier>=1){ctx.fillStyle='#5bc8c2';ctx.fillRect(-26,4,12,8);ctx.fillRect(14,4,12,8);ctx.fillRect(-26,-2,5,8);ctx.fillRect(21,-2,5,8)}if(shipTier>=2){ctx.fillStyle='#b4b4ff';ctx.fillRect(-18,10,8,14);ctx.fillRect(10,10,8,14);ctx.fillStyle='#ffc481';ctx.fillRect(-16,24,4,8);ctx.fillRect(12,24,4,8)}if(shipTier>=3){ctx.fillStyle='#ffe196';ctx.fillRect(-27,-12,5,18);ctx.fillRect(22,-12,5,18);ctx.fillRect(-8,-25,16,4)}if(shieldTime>0){ctx.strokeStyle='#7cdbff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,30,0,Math.PI*2);ctx.stroke()}if(magnetTime>0){ctx.strokeStyle='#ffb2df66';ctx.beginPath();ctx.arc(0,0,41,0,Math.PI*2);ctx.stroke()}if(gun){ctx.fillStyle=guns[gun].color;ctx.fillRect(-21,-2,6,17);ctx.fillRect(15,-2,6,17);if(gun==='spread'){ctx.fillRect(-27,4,4,12);ctx.fillRect(23,4,4,12)}}if(invuln>0){ctx.strokeStyle='#ffe49b';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,shieldTime>0?35:33,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1;const hullColor=flightCosmetics.paint==='stock'?(activeShip.theme?activeShip.color:gun?guns[gun].color:activeShip.color):paintOptions[flightCosmetics.paint][1];drawSprite('hull:'+activeShip.id+':'+hullColor+':'+flightCosmetics.pattern+':'+flightCosmetics.cockpit,88,0,0,c=>paintHull(c,shipPixels[activeShip.id],hullColor,flightCosmetics.paint==='stock'?activeShip.color:hullColor,flightCosmetics,activeShip));ctx.fillStyle='#e0bdff';if(flightCosmetics.trail!=='none'){ctx.fillStyle=trailOptions[flightCosmetics.trail][1]||'#e0bdff';ctx.fillRect(-4,17,8,reducedMotion?9:7+Math.floor(time*12)%3*3);}
   if(gun==='drone'){ctx.fillStyle='#c4ffa0';for(const offset of [-34,34]){ctx.fillRect(offset-6,-4,12,8);ctx.fillRect(offset-2,-8,4,16);ctx.fillStyle='#82d4c1';ctx.fillRect(offset-2,5,4,6);ctx.fillStyle='#c4ffa0'}}
   ctx.restore();}
@@ -1355,12 +1405,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.4.1 · CINEMATIC DOCKING';
+if(versionLabel)versionLabel.textContent='V2.4.2 · FLEET SUPPORT';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.4.1';
+const APP_VERSION='2.4.2';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
