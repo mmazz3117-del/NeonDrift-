@@ -1,3 +1,15 @@
+NEON DRIFT 2.5.0 — STARFIRE
+
+GitHub Pages installation
+Extract this archive. Upload the contents at your existing site root, including combat.js and the entire sectors folder. Keep index.html lowercase. Commit together. Reload and check V2.5.0. Keep the same site address and browser profile for existing local scores and ship unlocks.
+
+Open Command Center → Combat guide to see the new combos and enemy tactics.
+Collect compatible pickups while the first is active. Gold labels signal a match. Gun combinations last 6/5/4 seconds on Easy/Medium/Hard or until you switch guns. Gravity Shield also requires both boosts to remain active. Supernova is an instant bonus when Atomic is collected during an active Vortex. Regular pickup order has changed to enable combinations. Spawn intervals, score multipliers and level targets are unchanged.
+Snipers, hunters and medics rotate into existing reinforcement formations from sector 9. Watch the amber targeting line. Evade a hunter after it reaches mid-screen.
+Six original space backgrounds, banking, engine trails, shield ripples, debris, damage smoke, and a short flagship destruction sequence. Low FX or reduced motion suppresses extra movement. Disabling docking cinematics also skips the flagship sequence.
+
+Prior release notes follow. Use the installation steps above for this version.
+
 NEON DRIFT 2.4.2 — FLEET SUPPORT
 
 Independent attack, defense and salvage support drones seek hostiles, intercept nearby hostile shots, or collect stars. Maximum two temporary drones; matching pickup refreshes its timer, a third type replaces shortest remaining. First support pickup after 12/14.4/17.4 seconds; later every 30/36/43.5 seconds (outside bosses), rotating attack, defense, salvage, overdrive, fleet beacon. Drone base lifetime 24/22/19 seconds (Easy/Medium/Hard), plus 6 seconds per Drone bay rank. Overdrive grants 28% shorter firing interval for 8/7/6 seconds, and provides a basic gun if unarmed. Fleet beacon refreshes escorts and recruits one if room. Streaks of 15/30/50 kills award 150/300/500 base bonus points scaled by difficulty, without advancing sector or Atomic charge. Four new achievements and lifetime counters. Combat difficulty and existing power-ups, ships, docking, records and controls retained. Upload all 11 files; retain existing sector art.
