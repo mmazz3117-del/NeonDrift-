@@ -905,7 +905,7 @@ const ATOMIC_INTERVAL=1334; // legacy Easy threshold
 const nextAtomicMilestone=()=> (Math.floor(atomicScore/tuning().atomic)+1)*tuning().atomic;
 let nextAtomicScore=tuning().atomic,atomicReady=false,atomicPull=0,blastTime=0,stageStartScore=0,stageTotalStart=0,atomicStars=0,atomicStarPoints=0;
 const theme=()=>themes[(level-1)%themes.length];
-function applyTheme(){const t=theme();document.body.style.setProperty('--space-top',t.top);document.body.style.setProperty('--space-bottom',t.bottom);document.body.style.setProperty('--accent',t.accent);document.body.style.setProperty('--sector-art','url(sectors/'+t.art+'.webp)');$('theme-name').textContent=t.name;hudText('sector-hazard',t.hazard.toUpperCase());sceneDirty=true}
+function applyTheme(){const t=theme();document.body.style.setProperty('--space-top',t.top);document.body.style.setProperty('--space-bottom',t.bottom);document.body.style.setProperty('--accent',t.accent);document.body.style.setProperty('--sector-art','url('+t.art+'.webp)');$('theme-name').textContent=t.name;hudText('sector-hazard',t.hazard.toUpperCase());sceneDirty=true}
 function atomic(){
   // Bank all existing stars before the blast can clear any objects or finish the sector.
   atomicStars=0;
@@ -1407,12 +1407,12 @@ function frame(now){
 
 // Update the original version label without modifying the PC layout.
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.5.0 · STARFIRE';
+if(versionLabel)versionLabel.textContent='V2.5.1 · STARFIRE';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.5.0';
+const APP_VERSION='2.5.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
