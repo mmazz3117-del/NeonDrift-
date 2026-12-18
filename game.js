@@ -1259,8 +1259,98 @@ function hitHostile(o,damage=1,force=false){
 const ATOMIC_INTERVAL=1334; // legacy Easy threshold
 const nextAtomicMilestone=()=> (Math.floor(atomicScore/tuning().atomic)+1)*tuning().atomic;
 let nextAtomicScore=tuning().atomic,atomicReady=false,atomicPull=0,blastTime=0,stageStartScore=0,stageTotalStart=0,atomicStars=0,atomicStarPoints=0;
-const theme=()=>themes[(level-1)%themes.length];
-function applyTheme(){const t=theme();document.body.style.setProperty('--space-top',t.top);document.body.style.setProperty('--space-bottom',t.bottom);document.body.style.setProperty('--accent',t.accent);document.body.style.setProperty('--sector-art','url('+t.art+'.webp)');$('theme-name').textContent=t.name;hudText('sector-hazard',t.hazard.toUpperCase());sceneDirty=true}
+// Separate visual addresses from the six gameplay hazard patterns.
+const atlas=new Map();
+function systemAt(n){
+ if(n<=6)return themes[n-1];
+ if(atlas.has(n))return atlas.get(n);
+ let seed=(Math.imul(n,2654435761)>>>0);
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const hue=(n*137.508+12*rand())%360;
+ const rgb=(a)=>[0,4,2].map(k=>Math.round(48+207*Math.max(0,Math.min(1,Math.abs((k+a/60)%6-3)-1))));
+ const hex=arr=>'#'+arr.map(v=>v.toString(16).padStart(2,'0')).join('');
+ const rock=rgb(hue),sky=rgb((hue+35+rand()*165)%360);
+ const accent=hex(rock.map(v=>Math.round(135+v*.47)));
+ const names=['KESTREL','THALOS','IONA','VESTA','TALON','NIX','HALCYON','CIRRUS','ORPHEUS','SOLACE','EMBER','LYRA','VEGA','ATLAS','ERIS','TETHYS','NOVA','DRACO','MIRA','ZENITH','CORVUS','AETHER','KAIROS','CAELUM'];
+ const k=n-7;
+ const name=names[k%24]+' '+['REACH','VALE','GATE','CROWN','SEA','VEIL','DAWN','DEEP'][Math.floor(k/24)%8]+(k>=192?' '+(1+Math.floor(k/192)):'');
+ const sys={...themes[(n-1)%6],name,accent,art:null,sky,rockRGB:rock,
+   radius:.21+rand()*.135,latitude:.23+rand()*.23,offset:.17+rand()*.18,
+   tilt:(rand()-.5)*1.3,rings:n%3!==2,banded:n%4===0||n%4===3,
+   colors:[hex(rock),hex(sky)],seed};
+ if(atlas.size>=3)atlas.delete(atlas.keys().next().value);
+ atlas.set(n,sys);return sys
+}
+function setSky(sys){
+ document.body.style.setProperty('--sector-art',sys.art?'url('+sys.art+'.webp)':'none')
+}
+function buildPlanet(sys){
+ // Local noise never consumes the gameplay RNG. Bake terrain and nebula once per level.
+ let seed=sys.seed;
+ const table=new Float32Array(65536);
+ for(let i=0;i<table.length;i++)table[i]=(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+ function noise(x,y){
+  const a=Math.floor(x),b=Math.floor(y),i=a&255,j=(a+1)&255,u=(b&255)*256,v=((b+1)&255)*256;
+  let p=x-a,q=y-b;p*=p*(3-2*p);q*=q*(3-2*q);
+  return (table[u+i]*(1-p)+table[u+j]*p)*(1-q)+(table[v+i]*(1-p)+table[v+j]*p)*q
+ }
+ function fb(x,y){return noise(x,y)*.5+noise(x*2.1,y*2.1)*.26+noise(x*5,y*5)*.14+noise(x*12,y*12)*.07+noise(x*34,y*34)*.03}
+ function texture(width,height,surface){
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const c=canvas.getContext('2d'),im=c.createImageData(width,height),data=im.data;
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+   const k=4*(i+j*width),x=2*i/width-1,y=2*j/height-1,d=x*x+y*y;
+   if(surface&&d>1)continue;
+   let power,white=0,base=0;
+   if(!surface){
+    const m=fb(x*4+2*noise(x*3,y*3),y*3+sys.tilt*x*4);
+    power=Math.max(0,m-.22)**2*.63*(1-.32*y);base=.014;
+   }else{
+    const z=Math.sqrt(1-d),v=fb(x*4+z,y*4),f=fb(x*7+v*4,(y+.065*v)*(sys.banded?68:7));
+    const sun=Math.max(0,-.75*x-.61*y+.2*z),edge=(1-z)**4;
+    const terrain=sys.banded?f:f>.52?.72+v*.48:.19+v*.23;
+    power=terrain*sun*.64+edge*(.28+sun*.51)+.024;
+    white=(Math.max(0,f-.53)*1.6+.15*edge)*sun;
+   }
+   for(let b=0;b<3;b++)data[k+b]=(b===2?12:2+2*b)+255*(base+white)+(surface?sys.rockRGB:sys.sky)[b]*power;
+   data[k+3]=255
+  }
+  c.putImageData(im,0,0);return canvas
+ }
+ sys.skyFrame=texture(640,360,false);sys.disk=texture(400,400,true)
+}
+function drawSystem(sys,side){
+ if(!sys.disk)buildPlanet(sys);
+ const fit=Math.max(w/640,h/360),r=Math.min(w,h)*sys.radius;
+ ctx.drawImage(sys.skyFrame,(w-640*fit)/2,(h-360*fit)/2,640*fit,360*fit);
+ ctx.translate(w*(.5-side*sys.offset),h*sys.latitude);
+ ctx.scale(-side*r/100,r/100);
+ const color=sys.colors[0];
+ bloom(ctx,0,0,138,color+'89');
+ function arc(front){
+  if(!sys.rings)return;
+  ctx.save();ctx.rotate(sys.tilt);
+  for(let j=0;j<34;j++){
+   if(j===9||j===10||j===25)continue;
+   const a=116+j*2;
+   ctx.strokeStyle=j%7===0?'#edfaff69':color+(j%3?'55':'25');
+   ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(0,0,a,a*(.17+sys.radius*.36),0,front?0:Math.PI,front?Math.PI:2*Math.PI);ctx.stroke()
+  }
+  ctx.restore()
+ }
+ arc(false);ctx.drawImage(sys.disk,-100,-100,200,200);arc(true)
+}
+function queueSky(n){
+ if(n<=6)return;
+ const sys=systemAt(n);
+ if(sys.disk)return;
+ setTimeout(()=>{
+  if(!sys.disk&&level+1===n&&state==='intermission')buildPlanet(sys)
+ },60)
+}
+
+const theme=()=>systemAt(level);
+function applyTheme(){const t=theme();document.body.style.setProperty('--space-top',t.top);document.body.style.setProperty('--space-bottom',t.bottom);document.body.style.setProperty('--accent',t.accent);setSky(t);$('theme-name').textContent=t.name;hudText('sector-hazard',t.hazard.toUpperCase());sceneDirty=true}
 function atomic(){
   // Bank all existing stars before the blast can clear any objects or finish the sector.
   atomicStars=0;
@@ -1298,7 +1388,7 @@ function startDockTransition(kind){
 function openUpgradeBay(){
   state='intermission';$('dock-transition').hidden=true;$('records').disabled=false;
   document.body.classList.toggle('intermission',true);
-  const nextTheme=themes[level%themes.length];
+  const nextTheme=systemAt(level+1);queueSky(level+1);
   overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?campaignAt(level).faction.commander+' defeated · ':'')+'Sector '+level+' · +'+sectorPay+' CR total · '+(contract.done?'Mission complete':missionText())+'\nNext: '+nextTheme.name+' · '+campaignAt(level+1).faction.name,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
   $('dock-status').innerHTML='<div class="dock-ship">'+shipArt(activeShip)+'</div><div><strong>'+activeShip.name+' · MK '+activeShip.mark+'</strong><small>Evolution '+['I','II','III','IV'][shipTier]+' · '+lives+'/'+maxLives()+' shields · Wingmen '+wingmen.length+'/3 · Drones '+supportDrones.length+'/2</small><small>'+superChoice.name+' · '+Math.floor(superCharge)+'% charged · '+flightModes[flightMode].name+'</small></div>';
   $('dock-status').hidden=false;
@@ -1318,7 +1408,7 @@ function tickDock(dt){
   if(state!=='docking'&&state!=='launching')return;
   dockElapsed=Math.min(dockDuration,dockElapsed+Math.max(0,dt));
   const p=dockElapsed/dockDuration,arriving=state==='docking';
-  if(!arriving&&p>.56)document.body.style.setProperty('--sector-art','url('+themes[level%themes.length].art+'.webp)');
+  if(!arriving&&p>.56)setSky(systemAt(level+1));
   $('dock-skip').disabled=dockElapsed<DOCK_SKIP_DELAY;
   const cues=arriving?['Carrier 07 · approach authorized','Bay doors open · line up','Landing gear down','Touchdown · clamps engaged','Service crew online']:['Service arms clear','Ignition · gear retracting','Launching from bay 07','Formation established','Sector '+(level+1)+' ahead'];
   const stage=(arriving?[.14,.38,.81,.93]:[.12,.33,.62,.87]).filter(q=>p>=q).length;
@@ -1575,13 +1665,12 @@ const systems=[
  [258,143,74,'#ff943d','#ffce63'],[157,60,59,'#68bfff','#9fffee'],
  [230,99,37,'#ff547b','#ff8261'],[142,119,56,'#65f7cd','#9dff83']
 ];
-function orbitalScene(t,detail,idx){
- const [cx,cy,r,light,air]=systems[idx],fit=Math.max(w/400,h/225);
- const side=idx%2?1:-1,gas=idx===2||idx===5;
+function orbitalScene(t,detail,idx,sys){
+ const [cx,cy,r,light,air]=sys.art?systems[idx]:[0,0,1,...sys.colors],fit=Math.max(w/400,h/225);
+ const side=idx%2?1:-1,gas=sys.art?idx===2||idx===5:sys.banded;
  const radius=r*fit,phase=2.05+t*(.43+idx*.019);
  ctx.save();
- ctx.translate(w/2+(cx-200)*fit,h/2+(cy-112.5)*fit);
- ctx.scale(-side*radius/100,radius/100);
+ if(sys.art){ctx.translate(w/2+(cx-200)*fit,h/2+(cy-112.5)*fit);ctx.scale(-side*radius/100,radius/100)}else drawSystem(sys,side);
  ctx.save();
  ctx.beginPath();ctx.arc(0,0,99,0,Math.PI*2);ctx.clip();
  // Surface lights rotate with longitude and compress at the limb.
@@ -1645,12 +1734,12 @@ function orbitalScene(t,detail,idx){
  }
  ctx.restore()
 }
-function world(t,detail,idx=sectorIndex()){
+function world(t,detail,idx,sys,n,clock){
  if(!weatherMap)return;
  const r=Math.min(w,h)*[.145,.198,.122,.18,.135,.155][idx];
- const color=['#69bfff','#ce89ff','#ffae69','#83eeff','#ff7389','#75ecc1'][idx];
+ const color=sys.colors?sys.colors[1]:['#69bfff','#ce89ff','#ffae69','#83eeff','#ff7389','#75ecc1'][idx];
  const px=w*[.22,.77,.18,.67,.3,.75][idx]+Math.sin(t*.095)*r*.23,py=h*(.19+.085*(idx%3))+.2*r*Math.sin(t*.16);
- const stamp=idx+':'+detail+':'+(Math.floor(t*[3,8,12,20][detail]));
+ const stamp=n+':'+detail+':'+(Math.floor(t*[3,8,12,20][detail]));
  if(!globeFrame){
   globeFrame=document.createElement('canvas');globeFrame.width=760;globeFrame.height=440
  }
@@ -1659,8 +1748,8 @@ function world(t,detail,idx=sectorIndex()){
   const c=globeFrame.getContext('2d');c.clearRect(0,0,760,440);c.save();
   c.translate(380,220);c.scale(2,2);paintWorld(c,t,detail,idx,color);c.restore()
  }
- ctx.save();ctx.translate(px,py);ctx.rotate(idx%2?.31:-.34);
- ctx.drawImage(globeFrame,-1.9*r,-1.1*r,3.8*r,2.2*r);ctx.restore()
+ eclipseLight(clock,n,px,py,r,false);ctx.save();ctx.translate(px,py);ctx.rotate(idx%2?.31:-.34);
+ ctx.drawImage(globeFrame,-1.9*r,-1.1*r,3.8*r,2.2*r);ctx.restore();eclipseLight(clock,n,px,py,r,true)
 }
 function paintWorld(ctx,t,detail,idx,color){
  ctx.save();
@@ -1696,9 +1785,109 @@ function paintWorld(ctx,t,detail,idx,color){
  if(ringed)rings(true);
  ctx.restore()
 }
-function deepSpace(t,detail,idx=sectorIndex()){
- orbitalScene(t,detail,idx);
- world(t,detail,idx);
+// Behind the playable layer. Use sector time so pause freezes the whole fleet.
+function fleetBackdrop(clock,n,detail){
+ const cycle=(clock+(n-1)*7%13)%52,small=Math.min(w,h);
+ const limit=reducedMotion?.50:detail?.7:.58;
+ ctx.save();
+ if(n%2===0){ctx.translate(w,0);ctx.scale(-1,1)}
+ if(cycle<14){
+  const t=cycle/14,drift=reducedMotion?.18:1;
+  ctx.globalAlpha=limit*Math.min(1,t*6,(1-t)*6);
+  const craft=(team,j)=>{
+   const u=.23+.52*((t-.5)*drift+.5)-j*.045;
+   const y=h*(.18+j*.044+.042*Math.sin(6*t+j*.84+team*2)+team*.09);
+   return [w*(team?1-u:u),y]
+  };
+  for(let team=0;team<2;team++){
+   const col=team?'#ffa670':'#76dfff';
+   for(let j=0;j<(detail>1?5:3);j++){
+    const [a,b]=craft(team,j),[dx,dy]=craft(1-team,(j+1)%3);
+    const angle=Math.atan2(dy-b,dx-a),p=(clock*.78+j*.389+team*.53)%1;
+    ctx.save();ctx.translate(a,b);ctx.rotate(angle);ctx.scale(small/520,small/520);
+    facet(ctx,alloy(ctx,-6,0,-34,0,col,'transparent'),[-6,-1],[-34,0],[-6,1]);
+    facet(ctx,col,[10,0],[-8,-5],[-5,0],[-8,5]);
+    facet(ctx,'#35577c',[8,0],[-6,0],[-8,5]);ctx.restore();
+    if(j>=2)continue;
+    if(p<.7){
+     const f=p/.7,g=Math.max(0,f-.083);
+     ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();
+     ctx.moveTo(a+(dx-a)*g,b+(dy-b)*g);ctx.lineTo(a+(dx-a)*f,b+(dy-b)*f);ctx.stroke()
+    }else{
+     const v=(p-.7)/.3;
+     bloom(ctx,dx,dy,1+Math.sin(v*Math.PI)*small*.038,col);
+     if(detail>1)for(let i=0;i<6;i++)lens(ctx,dx+Math.cos(i*7)*v*14,dy+Math.sin(i*7)*v*14,1-v,col)
+    }
+   }
+  }
+ }
+ if(cycle>=14&&cycle<30){
+  const p=(cycle-14)/16,size=Math.min(w*.85,h*1.25);
+  ctx.globalAlpha=limit*Math.min(1,p*6,(1-p)*6);
+  ctx.translate(w*.5+(p-.5)*(w+size*1.24)*(reducedMotion?.42:1),h*(.41-p*.23));
+  ctx.rotate(-.18);ctx.scale(size/500,size/500);
+  // Armoured broadside, twin launch decks and recessed engine bells.
+  const metal=alloy(ctx,0,-61,0,60,'#728aa3','#2e4665','#111e36','#030b19');
+  for(const s of [-1,1]){
+   ctx.save();ctx.scale(1,s);
+   facet(ctx,'#060e1c',[-215,14],[-250,60],[-142,70],[80,28],[157,7]);
+   facet(ctx,metal,[-190,15],[-237,55],[-157,64],[63,28],[100,10]);
+   facet(ctx,'#132437',[-172,33],[-210,51],[-125,51],[21,28]);
+   facet(ctx,'#5b8097',[-240,54],[-165,61],[-12,36],[-165,65]);
+   for(let j=0;j<16;j++){ctx.fillStyle=j%4?'#82cce4':'#f1c991';ctx.fillRect(-185+j*9,48-j*.85,4,1.5)}
+   ctx.restore()
+  }
+  for(let j=-2;j<=2;j++){
+   const y=j*15,x=-211-Math.abs(j)*7;
+   facet(ctx,alloy(ctx,x,y,x-120,y,'#71d9ff','transparent'),[x,y-5],[x-120,y],[x,y+5]);
+   ctx.fillStyle='#233d57';ctx.fillRect(x-2,y-6,40,12);
+   bloom(ctx,x,y,18+2*Math.sin(clock*6+j),'#4accff');lens(ctx,x,y,2.5,'#d5fbff',2)
+  }
+  facet(ctx,metal,[-211,-31],[-116,-46],[112,-23],[250,-4],[243,9],[80,25],[-167,37],[-211,24]);
+  facet(ctx,'#142339',[-201,0],[245,-3],[119,13],[-177,22]);
+  facet(ctx,'#52738c',[-176,-35],[-118,-46],[112,-23],[240,-5],[-110,-39]);
+  for(let j=0;j<21;j++){
+   const x=-193+j*19,y=27-Math.abs(j-4)*1.3;
+   ctx.fillStyle=j%3?'#2d4259':'#405c72';ctx.fillRect(x,-y,16,y*.75);
+   ctx.fillStyle=j%4?'#96cdec':'#fbd69c';ctx.fillRect(x,3,11,1.4)
+  }
+  facet(ctx,metal,[-125,-20],[-102,-48],[-37,-42],[70,-9],[-92,0]);
+  ctx.fillStyle='#0d182e';ctx.fillRect(-114,-56,67,16);
+  ctx.fillStyle='#a1edff';ctx.fillRect(-109,-52,56,3);
+  for(const x of [-105,-91,-87,-63])ctx.fillRect(x,-68,1,15);
+  bloom(ctx,-105,-68,5+3*Math.sin(clock*3),'#ff775e')
+ }
+ ctx.restore()
+}
+// The little world crosses its sun. Only the sky dims.
+function eclipseLight(seconds,n,px,py,r,front){
+ const z=((seconds+((n-1)*7%13))%104-34)/6;
+ if(Math.abs(z)>=1)return;
+ const fade=Math.min(1,(1-Math.abs(z))*4),u=2.2*z**3+.57*z;
+ ctx.save();ctx.globalAlpha*=fade;
+ if(!front){
+  ctx.fillStyle='rgba(2,4,19,'+(.48*(1-z*z))+')';ctx.fillRect(0,0,w,h);
+  ctx.translate(px+r*u,py+r*u*.28);
+  bloom(ctx,0,0,r*2.25,'#ffa257ac');
+  for(let i=0;i<38;i++){
+   ctx.rotate(2.4);
+   const l=r*(1.22+.42*Math.sin(i*33+seconds*.71)**2);
+   facet(ctx,alloy(ctx,r*.94,0,l,0,'#ffce8269','transparent'),[r*.85,-r*.09],[l,0],[r*.85,r*.09])
+  }
+  lens(ctx,0,0,r*1.017,'#ffdc9a')
+ }else{
+  ctx.globalAlpha*=Math.max(0,1-Math.abs(u)*1.35);
+  lens(ctx,px,py,r,'#040818');
+  ctx.strokeStyle='#ffdcad';ctx.lineWidth=1.3;ctx.stroke();
+  bloom(ctx,px+r*Math.cos(3.42+u*3),py+r*Math.sin(3.42+u*3),r*.32,'#fff1bd')
+ }
+ ctx.restore()
+}
+function deepSpace(t,detail,n=level,clock=time){
+ const idx=(n-1)%6,sys=systemAt(n);
+ orbitalScene(t,detail,idx,sys);
+ world(t,detail,idx,sys,n,clock);
+ fleetBackdrop(clock,n,detail);
  if(!detail)return;
  ctx.save();
  // Heat lightning behind the distant patrol. Local glow only.
@@ -1714,20 +1903,7 @@ function deepSpace(t,detail,idx=sectorIndex()){
   const a=w*(1.15-1.42*q),b=h*(.05+.39*q);
   ctx.globalAlpha=.57;facet(ctx,alloy(ctx,a,b,a+116,b-42,'#bdfaff','transparent'),[a,b-1.3],[a+116,b-42],[a,b+1.3]);bloom(ctx,a,b,10,'#bffaff')
  }
- const f=((t+4)%29)/16;
- if(detail>1&&f<1){
-  ctx.globalAlpha=.44;
-  for(let j=0;j<(detail===3?6:3);j++){
-   const a=w*(f*1.35-.16)-j*18,b=h*.32+Math.sin(t*.75+j)*16+j*9;
-   facet(ctx,'#98cce2',[a-8,b-4],[a+7,b],[a-6,b+3],[a-3,b]);
-   facet(ctx,'#699dd0',[a-6,b-1],[a-19,b],[a-6,b+1]);
-   if(j===0){
-    const k=t%2;ctx.strokeStyle='#ffad88';ctx.beginPath();ctx.moveTo(a+k*62,b-k*22);ctx.lineTo(a+k*62+11,b-k*22-4);ctx.stroke();
-    if(k>1.6)bloom(ctx,a+119,b-40,14*Math.sin((k-1.6)*7.85),'#ffae70');
-    facet(ctx,'#df937d',[a+112,b-40],[a+124,b-44],[a+124,b-36])
-   }
-  }
- }
+
  ctx.restore()
 }
 function paintBlast(c){
@@ -1940,7 +2116,7 @@ function drawDockScene(){
  function glow(a,b,r,c){const g=ctx.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');ctx.fillStyle=g;ctx.fillRect(a-r,b-r,r*2,r*2)}
  if(t<.38){
   ctx.save();ctx.globalAlpha=ease((.38-t)/.15);
-  const scene=out?level%themes.length:sectorIndex();deepSpace(out?0:calm?time*.28:time,cinemaDetail(),scene);starField(0,themes[scene]);ctx.restore()
+  const scene=out?level+1:level;deepSpace(out?0:calm?time*.28:time,cinemaDetail(),scene,out?0:time);starField(0,systemAt(scene));ctx.restore()
  }
  if(out&&t<.38){
   const q=1-t/.38,run=ease(q/.72),join=ease((q-.52)/.48),
@@ -2074,12 +2250,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V3.1.0 · LIVING WORLDS';
+if(versionLabel)versionLabel.textContent='V3.2.0 · STELLAR FRONTIERS';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='3.1.0';
+const APP_VERSION='3.2.0';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
