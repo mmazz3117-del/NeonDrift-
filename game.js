@@ -1563,18 +1563,94 @@ function makeWeather(){
   const band=b*3+swirl;
   const cloud=noise(q*4+z,band*2)*.46+noise(q*11,band*5)*.32+noise(q*39,band*15)*.22;
   const k=(j*512+i)*4;
-  im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=Math.max(0,cloud-.33)*224+25*(1+Math.sin(band*2))
+  im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=Math.max(0,cloud-.34)*350+25*(1+Math.sin(band*2))
  }
  c.putImageData(im,0,0);weatherMap=surface
 }
 if(window.requestIdleCallback)window.requestIdleCallback(makeWeather);else setTimeout(makeWeather,550);
 let globeFrame,globeStamp='';
+// Coordinates in the 400 x 225 master composition. Match the arena's cover crop.
+const systems=[
+ [275,83,58,'#48daff','#52ffd3'],[128,112,46,'#c389ff','#f594ff'],
+ [258,143,74,'#ff943d','#ffce63'],[157,60,59,'#68bfff','#9fffee'],
+ [230,99,37,'#ff547b','#ff8261'],[142,119,56,'#65f7cd','#9dff83']
+];
+function orbitalScene(t,detail,idx){
+ const [cx,cy,r,light,air]=systems[idx],fit=Math.max(w/400,h/225);
+ const side=idx%2?1:-1,gas=idx===2||idx===5;
+ const radius=r*fit,phase=2.05+t*(.43+idx*.019);
+ ctx.save();
+ ctx.translate(w/2+(cx-200)*fit,h/2+(cy-112.5)*fit);
+ ctx.scale(-side*radius/100,radius/100);
+ ctx.save();
+ ctx.beginPath();ctx.arc(0,0,99,0,Math.PI*2);ctx.clip();
+ // Surface lights rotate with longitude and compress at the limb.
+ if(!gas){
+  for(let i=0;i<(detail?39:18);i++){
+   const a=(i*2.4+t*.22)%6.283185;
+   if(a>Math.PI)continue;
+   const y=10+48*Math.sin(i*4.47+.6*Math.cos(i*5))+13*Math.cos(i*9.34);
+   const x=Math.cos(a)*Math.sqrt(9801-y*y);
+   const power=Math.sin(a)*Math.min(1,Math.max(0,(x+y+55)/60));
+   if(power<.05)continue;
+   ctx.globalAlpha=.46*power;
+   bloom(ctx,x,y,5,i%3?'#ff9957':light);
+   ctx.globalAlpha=.89*power;ctx.fillStyle=i%3?'#ffe5aa':'#a9faff';
+   for(let j=0;j<7;j++)ctx.fillRect(x+Math.sin(i+j*11)*j*.92,y+Math.cos(j*23+i)*j*.55,j?1:1.7,j?.84:1.6)
+  }
+ }else{
+  for(let j=0;j<12;j++){
+   const y=11*j-68,span=Math.sqrt(10000-y*y),a=t*(.38+.06*Math.cos(j))+j*2.9;
+   ctx.globalAlpha=.16*Math.max(0,Math.sin(a));
+   ctx.save();ctx.translate(span*Math.cos(a),y);ctx.scale(1,.11);bloom(ctx,0,0,28+9*Math.sin(j),light);ctx.restore()
+  }
+ }
+ // A curtain of polar light follows the curvature of the upper hemisphere.
+ ctx.rotate(gas?-.14:-.37);
+ ctx.globalCompositeOperation='lighter';
+ const curtain=ctx.createLinearGradient(0,-99,0,-48);
+ curtain.addColorStop(0,'transparent');curtain.addColorStop(.6,air);curtain.addColorStop(1,light);
+ ctx.strokeStyle=curtain;ctx.lineWidth=detail?2.1:4.1;
+ ctx.beginPath();
+ for(let x=-78;x<=78;x+=detail?2:4){
+  const y=-56-.004*x*x+5*Math.sin(x*.076+t*1.42)+2*Math.cos(x*.17-t*2);
+  const height=10+6*Math.sin(x*.23+t*2)+4*Math.cos(x*.64-t);
+  ctx.globalAlpha=.15+.08*Math.sin(x*.13+t*2);
+  for(let j=0;j<3;j++){ctx.beginPath();ctx.moveTo(x+j,y-j*height/3);ctx.lineTo(x+j+1,y-(j+1)*height/3);ctx.stroke();ctx.globalAlpha*=.46}
+ }
+ ctx.globalAlpha=.4;ctx.lineWidth=1.2;ctx.beginPath();
+ for(let x=-78;x<=78;x+=2)ctx.lineTo(x,-56-.004*x*x+5*Math.sin(x*.076+t*1.42)+2*Math.cos(x*.17-t*2));
+ ctx.stroke();
+ ctx.restore();
+ // A tilted orbit with occultation on the far side and a shadow during transit.
+ ctx.rotate(.24);
+ const depth=Math.sin(phase),mx=147*Math.cos(phase),my=40*depth,mr=15+3*depth;
+ if(depth<0){
+  ctx.beginPath();ctx.rect(-180,-180,360,360);ctx.arc(0,0,100,0,Math.PI*2);ctx.clip('evenodd')
+ }else{
+  ctx.save();ctx.beginPath();ctx.arc(0,0,100,0,Math.PI*2);ctx.clip();
+  ctx.globalAlpha=.81;bloom(ctx,mx+17,my+10,mr*1.44,'#010414');ctx.restore()
+ }
+ ctx.translate(mx,my);ctx.scale(mr/20,mr/20);
+ bloom(ctx,0,0,27,light+'50');
+ const shade=ctx.createRadialGradient(-14,-12,1,-14,-12,33);
+ for(const [k,col] of [[0,'#e4f6ff'],[.24,light],[.54,'#354466'],[.73,'#141d35'],[1,'#070e1e']])shade.addColorStop(k,col);
+ lens(ctx,0,0,20,shade);ctx.clip();
+ ctx.globalAlpha=.18;
+ for(let i=0;i<18;i++){
+  const y=Math.sin(i*8.6)*18,a=i*2.4+t*.33;
+  if(Math.sin(a)<0)continue;
+  const x=Math.cos(a)*Math.sqrt(400-y*y),s=1+(i%4)*.64;
+  lens(ctx,x+.55,y+.45,s,light,.8);lens(ctx,x,y,s,'#0c152b',.8)
+ }
+ ctx.restore()
+}
 function world(t,detail,idx=sectorIndex()){
  if(!weatherMap)return;
  const r=Math.min(w,h)*[.145,.198,.122,.18,.135,.155][idx];
  const color=['#69bfff','#ce89ff','#ffae69','#83eeff','#ff7389','#75ecc1'][idx];
  const px=w*[.22,.77,.18,.67,.3,.75][idx]+Math.sin(t*.095)*r*.23,py=h*(.19+.085*(idx%3))+.2*r*Math.sin(t*.16);
- const stamp=idx+':'+detail+':'+(detail?Math.floor(t*[0,6,12,20][detail]):0);
+ const stamp=idx+':'+detail+':'+(Math.floor(t*[3,8,12,20][detail]));
  if(!globeFrame){
   globeFrame=document.createElement('canvas');globeFrame.width=760;globeFrame.height=440
  }
@@ -1606,7 +1682,7 @@ function paintWorld(ctx,t,detail,idx,color){
  const step=detail>1?4:8;
  for(let j=-100;j<100;j+=step){
   const y=(j+step/2)/100,span=100*Math.sqrt(1-y*y),v=(Math.asin(y)/Math.PI+.5)*250;
-  const u=(t*(9+1.5*Math.sin(v*.2))+idx*66)%512;
+  const u=(t*(24+3*Math.sin(v*.2))+idx*66)%512;
   const len=Math.min(256,512-u),dx=span*len/128;
   ctx.drawImage(weatherMap,u,v,len,4,-span,j,dx,step+.7);
   if(len<256)ctx.drawImage(weatherMap,0,v,256-len,4,dx-span,j,span*2-dx,step+.7)
@@ -1621,6 +1697,7 @@ function paintWorld(ctx,t,detail,idx,color){
  ctx.restore()
 }
 function deepSpace(t,detail,idx=sectorIndex()){
+ orbitalScene(t,detail,idx);
  world(t,detail,idx);
  if(!detail)return;
  ctx.save();
@@ -1764,7 +1841,7 @@ function drawSuper(){
   }
   ctx.restore()
 }
-function draw(dt){ctx.clearRect(0,0,w,h);const t=theme();deepSpace(reducedMotion?0:time,cinemaDetail());starField(dt,t);
+function draw(dt){ctx.clearRect(0,0,w,h);const t=theme();deepSpace(reducedMotion?time*.28:time,cinemaDetail());starField(dt,t);
 if(state==='playing'&&!reducedMotion&&graphicsMode!=='low'&&qualityStep<2){
   ctx.save();ctx.strokeStyle=t.star;ctx.globalAlpha=.14;ctx.lineWidth=1;ctx.beginPath();
   for(let i=0;i<12;i++){const st=stars[i],px=st.x*w,py=st.y*h;ctx.moveTo(px,py);ctx.lineTo(px,Math.min(h,py+5+st.v*10))}ctx.stroke();ctx.restore();
@@ -1863,7 +1940,7 @@ function drawDockScene(){
  function glow(a,b,r,c){const g=ctx.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');ctx.fillStyle=g;ctx.fillRect(a-r,b-r,r*2,r*2)}
  if(t<.38){
   ctx.save();ctx.globalAlpha=ease((.38-t)/.15);
-  const scene=out?level%themes.length:sectorIndex();deepSpace(calm||out?0:time,cinemaDetail(),scene);starField(0,themes[scene]);ctx.restore()
+  const scene=out?level%themes.length:sectorIndex();deepSpace(out?0:calm?time*.28:time,cinemaDetail(),scene);starField(0,themes[scene]);ctx.restore()
  }
  if(out&&t<.38){
   const q=1-t/.38,run=ease(q/.72),join=ease((q-.52)/.48),
@@ -1997,12 +2074,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V3.0.1 · CINEMATIC UNIVERSE';
+if(versionLabel)versionLabel.textContent='V3.1.0 · LIVING WORLDS';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='3.0.1';
+const APP_VERSION='3.1.0';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
