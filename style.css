@@ -748,3 +748,13 @@ body.mode-iphone #toast{max-width:100%;overflow-wrap:anywhere}
  #studio-stages button{min-height:28px}
  #studio .cosmetic-nav button{min-height:30px;font-size:12px}
 }
+#blueprints{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0}
+#blueprints>div{display:grid;border:1px solid #445e7b;border-radius:9px;overflow:hidden}
+#blueprints button,#shuffle-design{border:none;min-height:40px;background:#182a43;font-size:14px;color:#d4e7ff;font-weight:700}
+#blueprints button:disabled{color:#98acc6;background:#101d32}
+#blueprints button[data-save]{color:#9ff8ea;border-top:1px solid #3e536c}
+#shuffle-design{width:100%;background:linear-gradient(105deg,#a4f6f2,#beabff);color:#111c35;text-transform:uppercase;letter-spacing:1px;border-radius:9px}
+.design-note{font-size:13px;color:#c1d3eb;line-height:1.4}
+#upgrade-choices .upgrade-option{border-left:4px solid var(--grade)}
+#upgrade-choices .grade{color:var(--grade);text-transform:uppercase;font-size:11px;letter-spacing:.45px}
+#upgrade-choices .upgrade-option small{font-size:12px;line-height:1.25}
