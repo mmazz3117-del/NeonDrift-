@@ -32,7 +32,7 @@ try{muted=localStorage.getItem('neon-drift-muted')==='true'}catch{}
 function soundUI(){$('sound').textContent=muted?'SOUND OFF':'SOUND ON';$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'Enable sound effects':'Mute sound effects')}
 function audioGate(){if(audioMaster&&audioCtx){audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);audioMaster.gain.setValueAtTime(!muted&&!document.hidden&&(state==='playing'||state==='over'||state==='intermission'||state==='docking'||state==='launching')?.24:0,audioCtx.currentTime)}}
 function unlockAudio(){if(muted)return;try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();audioMaster=audioCtx.createGain();audioMaster.connect(audioCtx.destination)}if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});audioGate()}catch{}}
-const soundNotes={dock:[[330,180,.32,0,.13],[420,260,.38,.18,.11],[660,880,.12,.65,.14]],launch:[[180,520,.35,0,.16],[420,1050,.42,.22,.16]],intercept:[[880,260,.07,0,.085]],vortex:[[240,55,.55,0,.24],[600,125,.38,.08,.16]],phoenix:[[180,540,.30,0,.22],[480,960,.36,.12,.16]],charged:[[520,780,.10,0,.17],[780,1170,.14,.12,.21]],super:[[180,840,.38,0,.32],[95,58,.45,0,.25],[400,1100,.45,.1,.18]],warp:[[145,470,.28,0,.18],[330,660,.32,.07,.16]],boss:[[145,95,.23,0,.26],[95,62,.35,.28,.26],[180,100,.24,.58,.18]],atomic:[[90,40,.5,0,.35],[440,880,.25,.08,.2],[880,1320,.25,.25,.15]],shot:[[620,160,.075,0,.12]],pickup:[[660,880,.09,0,.25],[880,1320,.14,.08,.22]],star:[[1100,1500,.06,0,.16]],hit:[[140,45,.2,0,.4]],rock:[[190,65,.09,0,.18]],level:[[523,523,.1,0,.25],[659,659,.1,.1,.25],[784,1046,.2,.2,.25]],over:[[440,330,.16,0,.25],[330,220,.16,.15,.25],[220,80,.3,.3,.25]]};
+const soundNotes={gear:[[117,58,.29,0,.45],[340,124,.14,.16,.28]],boost:[[80,440,1,0,.35],[128,960,.86,.11,.18]],bay:[[280,450,.15,0,.15],[540,760,.2,.17,.14]],dock:[[330,180,.32,0,.13],[420,260,.38,.18,.11],[660,880,.12,.65,.14]],launch:[[180,520,.35,0,.16],[420,1050,.42,.22,.16]],intercept:[[880,260,.07,0,.085]],vortex:[[240,55,.55,0,.24],[600,125,.38,.08,.16]],phoenix:[[180,540,.30,0,.22],[480,960,.36,.12,.16]],charged:[[520,780,.10,0,.17],[780,1170,.14,.12,.21]],super:[[180,840,.38,0,.32],[95,58,.45,0,.25],[400,1100,.45,.1,.18]],warp:[[145,470,.28,0,.18],[330,660,.32,.07,.16]],boss:[[145,95,.23,0,.26],[95,62,.35,.28,.26],[180,100,.24,.58,.18]],atomic:[[90,40,.5,0,.35],[440,880,.25,.08,.2],[880,1320,.25,.25,.15]],shot:[[620,160,.075,0,.12]],pickup:[[660,880,.09,0,.25],[880,1320,.14,.08,.22]],star:[[1100,1500,.06,0,.16]],hit:[[140,45,.2,0,.4]],rock:[[190,65,.09,0,.18]],level:[[523,523,.1,0,.25],[659,659,.1,.1,.25],[784,1046,.2,.2,.25]],over:[[440,330,.16,0,.25],[330,220,.16,.15,.25],[220,80,.3,.3,.25]]};
 function sfx(kind){if(muted||!audioCtx||audioCtx.state!=='running'||document.hidden||state==='paused'||state==='ready')return;try{for(const [from,to,duration,delay,volume] of soundNotes[kind]||[]){if(activeAudioVoices>=MAX_AUDIO_VOICES)break;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),at=audioCtx.currentTime+delay;osc.type=kind==='hit'||kind==='rock'?'triangle':'sine';osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+duration);gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);osc.connect(gain);gain.connect(audioMaster);osc.start(at);osc.stop(at+duration+.02);activeAudioVoices++;osc.onended=()=>{activeAudioVoices=Math.max(0,activeAudioVoices-1);osc.disconnect();gain.disconnect()}}}catch{}}
 $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('neon-drift-muted',String(muted))}catch{}soundUI();if(!muted)unlockAudio();audioGate()});soundUI();
 const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,7 +41,107 @@ const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced
 // can explicitly turn the sequence off without changing their system settings.
 let dockingCinematics=true;
 try{dockingCinematics=localStorage.getItem('neon-drift-docking-cinematics')!=='off'}catch{}
-function toggleDockingCinematics(){dockingCinematics=!dockingCinematics;try{localStorage.setItem('neon-drift-docking-cinematics',dockingCinematics?'on':'off')}catch{}}
+// Independent save so older pilot profiles and flight records stay intact.
+const fleetKey='nd-fleet-28',formations=['Delta','Wide','Spearhead'],mods=[
+ ['Capacitors','4% faster weapon fire per rank',140],
+ ['Reactor','5% extra super charge per rank',160],
+ ['Escort tanks','5 extra seconds per wingman per rank',100],
+ ['Shield coils','1 extra second per shield pickup per rank',120]
+];
+const fleet={credits:0,ranks:[0,0,0,0],formation:0,completed:0,mode:dockingCinematics?'Cinematic':'Instant'};
+let storageOK=true,contract=null,sectorPay=0,serviced=false;
+try{
+ const f=JSON.parse(localStorage.getItem(fleetKey)||'{}');
+ for(const k of ['credits','completed','formation'])if(Number.isSafeInteger(f[k])&&f[k]>=0)fleet[k]=f[k];
+ fleet.formation%=3;fleet.ranks=fleet.ranks.map((_,i)=>[1,2,3].includes(f.ranks?.[i])?f.ranks[i]:0);
+ if(['Cinematic','Quick','Instant'].includes(f.mode))fleet.mode=f.mode;
+}catch{storageOK=false}
+dockingCinematics=fleet.mode!=='Instant';
+function storeFleet(){try{localStorage.setItem(fleetKey,JSON.stringify(fleet));storageOK=true}catch{storageOK=false}}
+function newMission(){
+ const goals=[['stars',10,'Collect 10 stars'],['rocks',12,'Break 12 rocks'],['guns',3,'Catch 3 weapons'],['invaders',4,'Destroy 4 fighters'],['bosses',1,'Defeat the flagship']];
+ const [key,goal,title]=goals[(level-1)%5];
+ contract={key,goal,title,start:runStats[key],done:false};sectorPay=0;serviced=false;
+}
+function missionText(){
+ if(!contract)return '';
+ const m=contract;
+ return m.done?'✓ '+m.title+' · +50 CR':m.title+' · '+Math.min(m.goal,runStats[m.key]-m.start)+'/'+m.goal;
+}
+function checkMission(){
+ if(!contract||contract.done||runStats[contract.key]-contract.start<contract.goal)return;
+ contract.done=true;fleet.completed++;fleet.credits+=50;sectorPay+=50;storeFleet();notify('MISSION COMPLETE · +50 CR');sfx('charged')
+}
+function paySector(){
+ checkMission();const amount=level%5===0?200:100;fleet.credits+=amount;sectorPay+=amount;storeFleet()
+}
+function dockButton(){
+ const b=$('engineering');if(b)b.textContent='Engineering · '+fleet.credits+' CR · '+formations[fleet.formation]+' ›';
+}
+function renderEngineering(){
+ $('panel-title').textContent='Fleet engineering';
+ $('panel-sub').textContent=fleet.credits+' CR available · '+fleet.completed+' missions completed'+(storageOK?'':' · Storage unavailable, session only');
+ const tile=(key,title,detail,disabled=false,on=false)=>'<button class="command-tile" data-shop="'+key+'" '+(disabled?'disabled':'')+' style="'+(on?'border-color:#86f8db;background:#123439':'')+'"><span><strong>'+title+'</strong><small>'+detail+'</small></span></button>';
+ const dock=state==='intermission';
+ $('panel-content').innerHTML=(contract&&['intermission','paused'].includes(state)?'<h3>'+missionText()+'</h3>':'')+
+ (dock?tile('repair','Deck repair · 60 CR',flightMode==='iron'?'Unavailable in Iron Flight':serviced?'Repair complete':lives>=maxLives()?'Shields full':'Restore one shield now · once per stop',serviced||fleet.credits<60||lives>=maxLives()||flightMode==='iron'):'')+
+ '<h3>Wing formation</h3><div class="command-grid">'+formations.map((name,i)=>tile('f'+i,name,['Balanced cover','Cover both flanks','Focus forward fire'][i],false,i===fleet.formation)).join('')+
+ '</div><h3>Permanent fleet upgrades</h3><div class="command-grid">'+mods.map(([name,desc,base],i)=>{
+ const rank=fleet.ranks[i],price=base*(rank+1);
+ return tile(i,name+' · '+rank+'/3',desc+' · '+(rank===3?'MAX':'Buy for '+price+' CR'),rank===3||price>fleet.credits)
+ }).join('')+'</div><p style="line-height:1.5;color:#b5ccdf">Earn 100 CR per sector or 200 CR per flagship sector. Optional missions award 50 CR. Upgrades apply to every fighter on this device.</p>'
+}
+$('panel-content').addEventListener('click',e=>{
+ const b=e.target.closest('[data-shop]');if(!b||b.disabled||modalKind!=='engineering')return;
+ const key=b.dataset.shop;
+ if(key==='repair'){
+  if(state!=='intermission'||lives>=maxLives()||flightMode==='iron'||serviced||fleet.credits<60)return;
+  fleet.credits-=60;lives++;serviced=true;hud();
+  $('dock-status').querySelector('small').textContent='Repair complete · '+lives+'/'+maxLives()+' shields';
+  if(lives===maxLives()){
+    upgradeOffers=upgradeOffers.filter(o=>o.id!=='repair');
+    if(!upgradeOffers.length)upgradeOffers.push({id:'reserve',icon:'⬡',name:'Reserve shield',desc:'Start with 5 seconds of protection'});
+    if(selectedUpgrade==='repair')selectedUpgrade='';renderUpgradeOffers()
+  }
+ }else if(key[0]==='f')fleet.formation=Number(key[1]);
+ else{
+  const i=Number(key),price=mods[i][2]*(fleet.ranks[i]+1);if(fleet.ranks[i]>=3||price>fleet.credits)return;
+  fleet.credits-=price;fleet.ranks[i]++;
+  if(i===2)for(const a of wingmen)a.ttl+=5
+ }
+ storeFleet();dockButton();renderEngineering();sfx('pickup')
+});
+function showWarship(b,c){
+ const k=b.kind,wide=Math.min(138,w*.21),color=['#493d76','#216088','#853c40','#375c50'][k];
+ for(const s of [-1,1]){
+  ctx.save();ctx.scale(s,1);
+  const engine=b.engines.find(e=>e.dx*s>0),live=engine.hp>0;
+  const path=(fill,...pts)=>{ctx.fillStyle=fill;ctx.beginPath();for(const [a,y] of pts)ctx.lineTo(a,y);ctx.closePath();ctx.fill();ctx.strokeStyle='#adcee55c';ctx.stroke()};
+  const z=Math.abs(engine.dx),sweep=[-12,16,-22,4][k];
+  path(color,[0,-27],[33,-35],[z,sweep-14],[z,sweep+12],[50,18],[0,26]);
+  path('#1c2337',[6,-24],[30,-28],[z-8,sweep-7],[47,10],[21,14]);
+  path('#91a7c2',[16,-23],[28,-29],[59,-14],[30,-16]);
+  for(let j=0;j<6;j++){ctx.fillStyle=j%3?c:'#fff4b5';ctx.fillRect(25+5*j,-6+2*Math.sin(j),3,3)}
+  if(live){
+   ctx.translate(z,0);
+   path(color,[-17,-19],[0,-29],[17,-17],[14,13],[5,20],[-14,13]);
+   ctx.fillStyle='#09172b';ctx.fillRect(-10,-16,20,26);
+   for(let j=0;j<3;j++){ctx.fillStyle=engine.hp>j?c:'#3c3d46';ctx.fillRect(-7,3-j*8,14,5)}
+   ctx.fillStyle='#ffb872';ctx.fillRect(-6,14,12,5);
+  }else{ctx.fillStyle='#080f1a';ctx.fillRect(z-12,-12,23,22);ctx.fillStyle='#ff8956';ctx.fillRect(z-10,-3,10,3)}
+  ctx.restore()
+ }
+ const r=18+2*Math.sin(b.t*3);
+ ctx.fillStyle='#0a1828';ctx.beginPath();ctx.arc(0,0,22,0,7);ctx.fill();
+ ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.stroke();
+ ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,10,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-4,-4,8,8);
+}
+function disableEngine(e,damage){
+ e.hp=Math.max(0,e.hp-damage);burst(boss.x+e.dx,boss.y,boss.type.color,6);
+ if(!e.hp){impact(boss.x+e.dx,boss.y,'#ffa465',52);sfx('rock');notify('ENGINE DOWN · FLAGSHIP SLOWED');bossDamage(3)}
+}
+
+function toggleDockingCinematics(){fleet.mode=({Cinematic:'Quick',Quick:'Instant',Instant:'Cinematic'})[fleet.mode];dockingCinematics=fleet.mode!=='Instant';storeFleet();try{localStorage.setItem('neon-drift-docking-cinematics',dockingCinematics?'on':'off')}catch{}}
 const displayStyles=['modern','retro','classic'],displayNames={modern:'Modern',retro:'Retro',classic:'Classic CRT'};
 let displayStyle='modern';try{const saved=localStorage.getItem('neon-drift-display-style');displayStyle=displayStyles.includes(saved)?saved:localStorage.getItem('neon-drift-crt')==='true'?'retro':'modern'}catch{}
 function crtUI(){document.body.classList.toggle('crt',displayStyle!=='modern');document.body.classList.toggle('crt-retro',displayStyle==='retro');document.body.classList.toggle('crt-classic',displayStyle==='classic');const b=$('crt');b.textContent=displayStyle==='modern'?'CRT OFF':displayStyle==='retro'?'RETRO':'CRT MAX';b.setAttribute('aria-pressed',String(displayStyle!=='modern'));b.setAttribute('aria-label','Display style: '+displayNames[displayStyle]+'. Tap to cycle.');b.title='Display: '+displayNames[displayStyle]+' · tap to cycle'}
@@ -272,7 +372,7 @@ let flightCosmetics=cleanCosmetics(),wingmen=[],wingSpawn=18,encounterClock=24,e
 function resetFleet(){supportDrones=[];supportClock=12*tuning().wing;supportIndex=0;overdriveTime=0;wingmen=[];wingSpawn=18*tuning().wing;encounterClock=24;encounterIndex=0;flightCosmetics=cosmeticsFor(activeShip.id)}
 // Formation slots belong to individual wingmen for their entire flight.
 // Expiring or refreshing a wingman never reorders the other escorts.
-function wingDuration(){return 35+10*(runUpgrades.squadron||0)}
+function wingDuration(){return 35+fleet.ranks[2]*5+10*(runUpgrades.squadron||0)}
 function reinforce(){
   const duration=wingDuration();
   if(wingmen.length<3){const slot=[0,1,2].find(id=>!wingmen.some(a=>a.slot===id));wingmen.push({ttl:duration,clock:0,slot})}
@@ -280,7 +380,7 @@ function reinforce(){
   runStats.wingmen++;notify('WINGMEN · '+wingmen.length+'/3 · '+duration+'s REINFORCEMENT');sfx('charged')
 }
 function wingPositions(){
-  const step=Math.min(43,Math.max(20,(w-36)/4)),y=shipY();
+  const step=Math.min([43,90,25][fleet.formation],Math.max(20,(w-36)/4)),y=shipY();
   return wingmen.map(a=>{
     const dx=a.slot===0?-step:a.slot===1?step:0;
     const px=Math.max(12,Math.min(w-12,x+dx));
@@ -389,7 +489,7 @@ const inBonus=()=>savedFlight!==null;
 function comboMultiplier(n=comboCount){return n>=25?3:n>=10?2:n>=5?1.5:1}
 function resetCombo(){comboCount=comboTime=0}
 const superRechargeCost=(weapon=superChoice,diff=difficulty)=>weapon.recharge[diff];
-function chargeSuper(amount){if(superTime>0||inBonus())return;const prev=superCharge;superCharge=Math.min(100,superCharge+amount*(1+(activeShip.charge||0)+.10*(runUpgrades.reactor||0))/superRechargeCost());if(prev<100&&superCharge>=100){notify('SUPERWEAPON READY · '+(mode==='pc'?'SPACE':'TAP FIRE'));sfx('charged')}}
+function chargeSuper(amount){if(superTime>0||inBonus())return;const prev=superCharge;superCharge=Math.min(100,superCharge+amount*(1+.05*fleet.ranks[1]+(activeShip.charge||0)+.10*(runUpgrades.reactor||0))/superRechargeCost());if(prev<100&&superCharge>=100){notify('SUPERWEAPON READY · '+(mode==='pc'?'SPACE':'TAP FIRE'));sfx('charged')}}
 function resetCombat(){resetFX();fusion='';fusionLeft=gravityLeft=novaLeft=0;superChoice=superWeapons.find(a=>a.id===profile.superChoice)||superWeapons[0];superCharge=superTime=superFireClock=0;vortexFlash=0;resetCombo();runPeakCombo=0;savedFlight=null;bonusTime=bonusScore=bonusCaught=0;document.body.classList.toggle('wormhole-active',false);resetPortal()}
 function resetPortal(){portalCountdown=36+Math.random()*15;portalUsed=false;portalTries=0}
 function superEnabled(){return state==='playing'&&boss?.fall==null&&!modalKind&&!inBonus()&&superCharge>=100&&superTime<=0}
@@ -564,7 +664,7 @@ function updateEvents(dt){
 }
 function chooseUpgrade(id){
   if(state!=='intermission'||!upgradeOffers.some(u=>u.id===id))return;
-  selectedUpgrade=id;renderUpgradeOffers();
+  selectedUpgrade=id;renderUpgradeOffers();$('play').scrollIntoView({block:'nearest'});
 }
 function prepareUpgrades(){
   selectedUpgrade='';
@@ -594,7 +694,7 @@ function applyUpgrade(){
   }else if(selectedUpgrade==='dronebay'){runUpgrades.dronebay=Math.min(3,(runUpgrades.dronebay||0)+1);for(const d of supportDrones)d.ttl=Math.min(droneDuration(d.type),d.ttl+6);deployDrone('attackDrone')}else runUpgrades[selectedUpgrade]=(runUpgrades[selectedUpgrade]||0)+1;
   selectedUpgrade='';upgradeOffers=[];$('upgrade-area').hidden=true;$('play').disabled=false;
 }
-function gunInterval(){const reduction=.15*(runUpgrades.rate||0)+(activeShip.rate||0);return (fusion?(fusion==='swarm'?.34:fusion==='fan'?.29:.18):gun?guns[gun].interval:.3)*Math.max(.45,1-reduction)*(overdriveTime>0?.72:1)}
+function gunInterval(){const reduction=.04*fleet.ranks[0]+.15*(runUpgrades.rate||0)+(activeShip.rate||0);return (fusion?(fusion==='swarm'?.34:fusion==='fan'?.29:.18):gun?guns[gun].interval:.3)*Math.max(.45,1-reduction)*(overdriveTime>0?.72:1)}
 function damageBonus(){return (runUpgrades.damage||0)+(activeShip.damage||0)}
 function steeringFactor(){return 1+.25*(runUpgrades.thrust||0)+(activeShip.steer||0)}
 function showPanel(kind){
@@ -607,7 +707,7 @@ function showPanel(kind){
   if(state==='playing')pause();
   modalKind=kind;$('flight-panel').hidden=false;
   if(kind==='records')recordDifficulty=difficulty;
-  if(kind==='guide')renderGuide();else if(kind==='home')renderHome();else if(kind==='settings')renderHomeSettings();else if(kind==='customize')renderCustomize();else if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else if(kind==='mode')renderModes();else if(kind==='restart'||kind==='home-exit')renderRestart();else renderRecords();
+  if(kind==='engineering')renderEngineering();else if(kind==='guide')renderGuide();else if(kind==='home')renderHome();else if(kind==='settings')renderHomeSettings();else if(kind==='customize')renderCustomize();else if(kind==='hangar')renderHangar();else if(kind==='super')renderSuper();else if(kind==='mode')renderModes();else if(kind==='restart'||kind==='home-exit')renderRestart();else renderRecords();
   const close=$('panel-close');close.querySelector('.panel-close-label').textContent=homeNavigation||setupStep>=0?'Back ':'Close ';close.setAttribute('aria-label',setupStep>=0?'Back to flight setup':homeNavigation?'Back to Command Center':'Close panel');
   $('flight-panel').querySelector('.flight-dialog').scrollTop=0;
   $('flight-panel').querySelector('.panel-scroll').scrollTop=0;
@@ -626,12 +726,12 @@ function renderHome(){
   $('panel-title').textContent='Command Center';
   $('panel-sub').textContent=live?'Your flight is paused. Resume whenever you are ready, or end this flight to change its loadout.':'Prepare your next flight. Everything is in one place.';
   const tile=(id,icon,label,detail,locked=false)=>'<button type="button" class="command-tile" data-home="'+id+'" '+(locked?'disabled':'')+'><span class="command-icon" aria-hidden="true">'+icon+'</span><span><strong>'+label+'</strong><small>'+detail+'</small></span><span aria-hidden="true">'+(locked?'🔒':'›')+'</span></button>';
-  $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(ship)+'</div><div><small>ACTIVE FIGHTER</small><strong>'+ship.name+' · MK '+ship.mark+'</strong><span>'+weapon.name+' · '+flightModes[flightMode].name+' · '+tuning().name+'</span><span>'+paintOptions[cos.paint][0]+' / '+trailOptions[cos.trail][0]+'</span></div></div>'+(live?'<button type="button" class="primary command-launch" data-home="launch">Resume flight <span>→</span></button>':'')+'<div class="command-grid">'+tile('hangar','✧','Hangar',ships.filter(shipUnlocked).length+' of '+ships.length+' ships unlocked',live)+tile('customize','◈','Customize','Paint · armor · cockpit · effects',live)+tile('super','✷','Superweapon',weapon.name,live)+tile('mode','⚑','Mode &amp; difficulty',flightModes[flightMode].name+' · '+tuning().name,live)+tile('records','▤','Flight records',modeBest().toLocaleString()+' personal best')+tile('guide','✦','Combat guide','Weapon combinations · enemy tactics')+tile('settings','⚙','Settings','Sound · graphics · controls')+'</div>'+(live?'<button class="hangar-link command-end" type="button" data-home="home-exit">END FLIGHT &amp; RETURN TO COMMAND CENTER</button>':'<button type="button" class="primary command-launch prepare-flight" data-home="setup">Prepare next flight <span>→</span></button>');
+  $('panel-content').innerHTML='<div class="command-summary"><div class="command-ship">'+shipArt(ship)+'</div><div><small>ACTIVE FIGHTER</small><strong>'+ship.name+' · MK '+ship.mark+'</strong><span>'+weapon.name+' · '+flightModes[flightMode].name+' · '+tuning().name+'</span><span>'+paintOptions[cos.paint][0]+' / '+trailOptions[cos.trail][0]+'</span></div></div>'+(live?'<button type="button" class="primary command-launch" data-home="launch">Resume flight <span>→</span></button>':'')+'<div class="command-grid">'+tile('hangar','✧','Hangar',ships.filter(shipUnlocked).length+' of '+ships.length+' ships unlocked',live)+tile('customize','◈','Customize','Paint · armor · cockpit · effects',live)+tile('super','✷','Superweapon',weapon.name,live)+tile('mode','⚑','Mode &amp; difficulty',flightModes[flightMode].name+' · '+tuning().name,live)+tile('records','▤','Flight records',modeBest().toLocaleString()+' personal best')+tile('engineering','⚙','Fleet engineering',fleet.credits+' CR · '+formations[fleet.formation])+tile('guide','✦','Combat guide','Weapon combinations · enemy tactics')+tile('settings','⚙','Settings','Sound · graphics · controls')+'</div>'+(live?'<button class="hangar-link command-end" type="button" data-home="home-exit">END FLIGHT &amp; RETURN TO COMMAND CENTER</button>':'<button type="button" class="primary command-launch prepare-flight" data-home="setup">Prepare next flight <span>→</span></button>');
 }
 function renderHomeSettings(){
   $('panel-title').textContent='Flight settings';$('panel-sub').textContent='These preferences are saved on this device.';
   const toggle=(id,label,value)=>'<button class="command-tile" type="button" data-setting="'+id+'"><span><strong>'+label+'</strong><small>'+value+'</small></span><span>›</span></button>';
-  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','Display style',displayNames[displayStyle])+toggle('graphics','Graphics',graphicsMode==='low'?'Low':'Auto')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+toggle('dock-cinematics','Docking animations',dockingCinematics?'On · carrier approach & launch':'Off · immediate transitions')+'</div>';
+  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','Display style',displayNames[displayStyle])+toggle('graphics','Graphics',graphicsMode==='low'?'Low':'Auto')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+toggle('dock-cinematics','Docking animations',fleet.mode+' · tap to cycle')+'</div>';
 }
 
 function renderRestart(){
@@ -801,9 +901,9 @@ function campaignAt(n){const block=Math.floor((n-1)/5),stage=(n-1)%5;const facti
 function evolveShip(){gunPickups++;const next=gunPickups>=9?3:gunPickups>=5?2:gunPickups>=2?1:0;if(next>shipTier){shipTier=next;notify('SHIP EVOLVED · '+tierNames[shipTier]);sfx('level')}}
 function startBoss(){
   const maxHp=Math.round(Math.min(80,36+8*(Math.floor(level/5)-1))*tuning().bossHp),kind=(Math.floor(level/5)-1)%bossTypes.length,type=bossTypes[kind];
-  boss={x:w/2,y:Math.min(110,h*.3),hp:maxHp,maxHp,t:0,attack:3,warning:false,aim:x,pattern:0,kind,type,commander:campaignAt(level).faction.commander,lanes:[],phase:1,turrets:[],reinforce:5};
+  boss={engines:[-1,1].map(sign=>({dx:sign*Math.min(134,Math.max(95,w*.24)),hp:3})),x:w/2,y:Math.min(110,h*.3),hp:maxHp,maxHp,t:0,attack:3,warning:false,aim:x,pattern:0,kind,type,commander:campaignAt(level).faction.commander,lanes:[],phase:1,turrets:[],reinforce:5};
   closeSectorBanner();sectorWarp=0;resetEvents();objects=objects.filter(o=>o.kind!=='rock'&&o.kind!=='invader'&&o.kind!=='portal');bullets=[];enemyShots=[];fireTime=0;invuln=Math.max(invuln,2);
-  notify('BOSS INBOUND · '+boss.commander.toUpperCase());sfx('boss');
+  notify('BREAK OUTER ENGINES TO SLOW '+boss.commander.toUpperCase());sfx('boss');
 }
 function damageTurret(t,damage){if(!boss||t.hp<=0)return;const old=t.hp;t.hp=Math.max(0,t.hp-damage);chargeSuper((old-t.hp)*3);burst(boss.x+t.dx,boss.y+6,boss.type.color,t.hp?5:22);if(!t.hp){notify('WEAPON SYSTEM DESTROYED');sfx('atomic')}}
 function bossDamage(damage){
@@ -814,7 +914,10 @@ function bossDamage(damage){
 function updateBoss(dt){
   if(!boss||boss.hp<=0||empActive())return;boss.t+=dt;
   const type=boss.type.pattern;
-  boss.x=w*(.5+(type==='cross'?.25:.31)*Math.sin(boss.t*(type==='cross'?1.05:type==='lanes'?.48:.65)));
+  const reach=Math.min(134,Math.max(95,w*.24));
+  boss.engines.forEach((e,i)=>e.dx=(i?1:-1)*reach);
+  boss.travel=(boss.travel||0)+dt*(.6+.2*boss.engines.filter(e=>e.hp).length);
+  boss.x=w*.5+Math.max(0,Math.min(w*(type==='cross'?.25:.31),w/2-reach-20))*Math.sin(boss.travel*(type==='cross'?1.05:type==='lanes'?.48:.65));
   boss.y=Math.min(110,h*.3);boss.attack-=dt/tuning().fire;
   if(boss.phase>=2&&(boss.reinforce-=dt)<=0){boss.reinforce=boss.phase===3?8:11;const side=boss.pattern%2?-1:1;if(objects.filter(o=>o.kind==='invader').length<3)objects.push({kind:'invader',variant:'patrol',x:Math.max(22,Math.min(w-22,boss.x+side*76)),y:boss.y+25,r:13,speed:100,angle:0,fireAt:1.8,hp:1})}
   if(!boss.warning&&boss.attack<=.95){
@@ -841,13 +944,7 @@ function drawBoss(){
     ctx.setLineDash([]);
   }
   ctx.translate(boss.x,boss.y);
-  drawSprite('boss:'+k,144,0,0,p=>{p.shadowColor=c;p.shadowBlur=14;p.fillStyle=c;p.strokeStyle=c;p.lineWidth=2;
-  if(k===0){p.fillStyle='#7c4eaa';p.fillRect(-44,-5,88,17);p.fillRect(-32,-14,64,10);p.fillRect(-26,12,52,6);p.fillStyle='#bfeaff';p.fillRect(-16,-26,32,12);p.fillStyle='#ebc7ff';p.fillRect(-49,0,10,8);p.fillRect(39,0,10,8);p.fillStyle='#ffe58e';for(let i=-26;i<=26;i+=13)p.fillRect(i,1,6,5)}
-  else if(k===1){p.beginPath();p.moveTo(0,-25);p.lineTo(48,0);p.lineTo(0,25);p.lineTo(-48,0);p.closePath();p.fillStyle='#174a73';p.fill();p.stroke();p.fillStyle=c;p.fillRect(-10,-10,20,20);p.fillRect(-38,-3,12,6);p.fillRect(26,-3,12,6)}
-  else if(k===2){p.fillStyle='#7b304b';p.fillRect(-48,-12,96,24);p.strokeRect(-48,-12,96,24);p.fillRect(-27,-23,54,46);p.strokeRect(-27,-23,54,46);p.fillStyle=c;for(let i=-38;i<=38;i+=19)p.fillRect(i-3,12,6,12);p.fillStyle='#ffd9b3';p.fillRect(-10,-10,20,20)}
-  else{p.fillStyle='#214f3a';p.fillRect(-28,-13,56,26);p.strokeRect(-28,-13,56,26);for(const dx of [-34,34]){p.fillStyle=c;p.fillRect(dx-12,-22,24,44);p.fillStyle='#162b2c';p.fillRect(dx-5,-8,10,16)}p.fillStyle=c;p.fillRect(-9,-9,18,18)}
-  p.shadowBlur=0;
-  });
+  showWarship(boss,c);
   if(boss.phase>=2){for(const t of boss.turrets){ctx.strokeStyle=t.hp?c:'#665367';ctx.lineWidth=2;ctx.fillStyle=t.hp?'#202d48':'#211f2e';ctx.fillRect(t.dx-13,-10,26,32);ctx.strokeRect(t.dx-13,-10,26,32);if(t.hp){ctx.fillStyle='#ffd99b';ctx.fillRect(t.dx-5,-5,10,19);ctx.fillStyle='#181c32';ctx.fillRect(t.dx-14,-20,28,4);ctx.fillStyle=c;ctx.fillRect(t.dx-14,-20,28*t.hp/t.maxHp,4)}else{ctx.fillStyle='#726078';ctx.fillRect(t.dx-8,1,16,5)}}}
   if(boss.phase===3){ctx.strokeStyle='#ff9d71';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,Math.min(43,29+4*Math.sin(boss.t*4)),0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff0c6';ctx.fillRect(-6,-6,12,12)}
   ctx.restore();
@@ -863,11 +960,11 @@ const themes=[
 ];
 let sectorSpawn=5,sectorBannerTime=0,sectorWarp=0,gravityPulse=0,sectorSpecialIndex=0;
 function sectorIndex(){return (level-1)%themes.length}
-function openSector(){lateClock=6;lateWave=0;sectorSpawn=6;sectorSpecialIndex=0;gravityPulse=0;sectorWarp=reducedMotion?0:1.5;sectorBannerTime=4;
+function openSector(){newMission();lateClock=6;lateWave=0;sectorSpawn=6;sectorSpecialIndex=0;gravityPulse=0;sectorWarp=reducedMotion?0:1.5;sectorBannerTime=4;
   const mission=campaignAt(level);
   $('sector-banner-faction').textContent='SECTOR '+level+' · '+mission.faction.name.toUpperCase();
   $('sector-banner-name').textContent=theme().name;
-  $('sector-banner-brief').textContent=mission.order+' '+(level>=9?'Attack formations & splitting hazards.':theme().hazard+'.');
+  $('sector-banner-brief').textContent=contract.title+' · Optional +50 CR';
   $('sector-banner-target').textContent=(mission.stage===4?'BOSS SECTOR · ':'TARGET · ')+mission.faction.commander.toUpperCase()+(mission.stage===4?'':' · LEVEL '+mission.bossLevel);
   $('sector-banner').hidden=false;
   sfx('warp');
@@ -919,11 +1016,11 @@ function atomic(){
 }
 function checkAtomic(){if(!atomicReady&&atomicScore>=nextAtomicScore){atomicReady=true;nextAtomicScore=nextAtomicMilestone();notify('ATOMIC UNLOCKED · CATCH A')}if(atomicReady&&!objects.some(o=>!o.dead&&o.kind==='pickup'&&o.type==='atomic'))objects.push({kind:'pickup',type:'atomic',x:Math.max(24,Math.min(w-24,x)),y:-24,r:20,speed:100,angle:0})}
 // Between-sector cinematics use the existing canvas and frame clock. Gameplay is frozen.
-const DOCK_APPROACH_SECONDS=3.2,DOCK_LAUNCH_SECONDS=2.6,DOCK_SKIP_DELAY=.65;
-let dockElapsed=0,dockOrigin=.5,dockDuration=DOCK_APPROACH_SECONDS;
+const DOCK_APPROACH_SECONDS=8,DOCK_LAUNCH_SECONDS=6,DOCK_SKIP_DELAY=.65;
+let dockCue=0,dockElapsed=0,dockOrigin=.5,dockDuration=DOCK_APPROACH_SECONDS;
 function finishLevel(){
   if(state!=='playing')return;
-  resetCombo();addFlightPoints(100);runStats.clears++;checkpoint();resetEvents();closeSectorBanner();
+  resetCombo();addFlightPoints(100);paySector();runStats.clears++;checkpoint();resetEvents();closeSectorBanner();
   keys={};dragging=false;activePointer=null;lastTouchClientX=null;lastMouseClientX=null;
   document.body.classList.toggle('intermission',true);$('pause').disabled=true;$('toast').textContent='';toastTime=0;
   dockOrigin=Math.max(0,Math.min(1,x/w));
@@ -932,7 +1029,7 @@ function finishLevel(){
   startDockTransition('docking');hud();
 }
 function startDockTransition(kind){
-  state=kind;dockElapsed=0;dockDuration=kind==='docking'?DOCK_APPROACH_SECONDS:DOCK_LAUNCH_SECONDS;
+  state=kind;dockCue=0;dockElapsed=0;dockDuration=fleet.mode==='Quick'||reducedMotion?3:kind==='docking'?DOCK_APPROACH_SECONDS:DOCK_LAUNCH_SECONDS;
   $('dock-skip').disabled=true;$('dock-progress').style.width='0%';
   $('overlay').style.display='none';$('dock-transition').hidden=false;
   $('dock-phase').textContent=kind==='docking'?'SECTOR '+level+' CLEARED · AUTO DOCK':'CLEAR FOR LAUNCH · SECTOR '+(level+1);
@@ -944,9 +1041,10 @@ function openUpgradeBay(){
   state='intermission';$('dock-transition').hidden=true;$('records').disabled=false;
   document.body.classList.toggle('intermission',true);
   const nextTheme=themes[level%themes.length];
-  overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?campaignAt(level).faction.commander+' defeated · ':'')+'Sector '+level+' cleared · '+Math.floor(score-stageTotalStart).toLocaleString()+' points earned\nNext: '+nextTheme.name+' · '+campaignAt(level+1).faction.name,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
+  overlay('Docked.<br><em>Upgrade bay</em>',(bossDefeated?campaignAt(level).faction.commander+' defeated · ':'')+'Sector '+level+' · +'+sectorPay+' CR total · '+(contract.done?'Mission complete':missionText())+'\nNext: '+nextTheme.name+' · '+campaignAt(level+1).faction.name,'Launch level '+(level+1),'CARRIER COMMAND · FLIGHT SERVICE');
   $('dock-status').innerHTML='<div class="dock-ship">'+shipArt(activeShip)+'</div><div><strong>'+activeShip.name+' · MK '+activeShip.mark+'</strong><small>Evolution '+['I','II','III','IV'][shipTier]+' · '+lives+'/'+maxLives()+' shields · Wingmen '+wingmen.length+'/3 · Drones '+supportDrones.length+'/2</small><small>'+superChoice.name+' · '+Math.floor(superCharge)+'% charged · '+flightModes[flightMode].name+'</small></div>';
-  $('dock-status').hidden=false;prepareUpgrades();audioGate();sfx('level');sceneDirty=true;hud();
+  $('dock-status').hidden=false;
+  const bay=document.createElement('button');bay.id='engineering';bay.className='hangar-link';bay.style.cssText='grid-column:1/-1;min-height:40px;width:100%;color:#ffe6a0;font-size:14px';bay.onclick=()=>showPanel('engineering');$('dock-status').append(bay);dockButton();prepareUpgrades();audioGate();sfx('level');sceneDirty=true;hud();
 }
 function beginLaunch(){
   if(state!=='intermission'||!selectedUpgrade||modalKind)return;
@@ -963,14 +1061,17 @@ function tickDock(dt){
   dockElapsed=Math.min(dockDuration,dockElapsed+Math.max(0,dt));
   const p=dockElapsed/dockDuration,arriving=state==='docking';
   $('dock-skip').disabled=dockElapsed<DOCK_SKIP_DELAY;
-  hudText('dock-caption',arriving?(p<.25?'Approaching carrier · clearance received':p<.76?'Bay doors open · landing in progress':'Touchdown · securing fighter'):(p<.24?'Engines online · opening bay doors':p<.85?'Lifting off · departing carrier':'Flight path clear · entering next sector'));
+  const cues=arriving?['Carrier 07 · approach authorized','Bay doors open · line up','Landing gear down','Touchdown · clamps engaged','Service crew online']:['Service arms clear','Ignition · gear retracting','Launching from bay 07','Formation established','Sector '+(level+1)+' ahead'];
+  const stage=(arriving?[.14,.38,.81,.93]:[.12,.33,.62,.87]).filter(q=>p>=q).length;
+  if(stage!==dockCue){dockCue=stage;if(stage>0)sfx((arriving?['','bay','gear','gear','bay']:['','gear','boost','bay','warp'])[stage])}
+  hudText('dock-caption',cues[stage]);
   $('dock-progress').style.width=(p*100).toFixed(1)+'%';
   if(dockElapsed>=dockDuration)finishDockTransition();
 }
 function skipDockTransition(){if(dockElapsed>=DOCK_SKIP_DELAY)finishDockTransition();}
 $('dock-skip').addEventListener('click',skipDockTransition);
 
-function advanceSurvival(){runStats.clears++;addFlightPoints(100);checkpoint();const choices=upgrades.filter(u=>u.id!=='repair'&&(runUpgrades[u.id]||0)<u.cap);if(lives<maxLives()&&level%3===0)selectedUpgrade='repair';else selectedUpgrade=choices.length?choices[(level-1)%choices.length].id:'reserve';const name=upgrades.find(u=>u.id===selectedUpgrade)?.name||'Reserve shield';const steering={x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX};nextLevel();({x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX}=steering);notify('WAVE '+level+' · '+name.toUpperCase());}
+function advanceSurvival(){paySector();runStats.clears++;addFlightPoints(100);checkpoint();const choices=upgrades.filter(u=>u.id!=='repair'&&(runUpgrades[u.id]||0)<u.cap);if(lives<maxLives()&&level%3===0)selectedUpgrade='repair';else selectedUpgrade=choices.length?choices[(level-1)%choices.length].id:'reserve';const name=upgrades.find(u=>u.id===selectedUpgrade)?.name||'Reserve shield';const steering={x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX};nextLevel();({x,target,keys,activePointer,dragging,lastMouseClientX,lastTouchClientX}=steering);notify('WAVE '+level+' · '+name.toUpperCase());}
 function nextLevel(){resetFX();$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;vortexFlash=0;$('restart-run').hidden=true;resetPortal();applyUpgrade();resetEvents();beamTime=0;lightningLinks=[];boss=null;bossDefeated=false;enemyShots=[];level++;time=0;encounterClock=Math.min(encounterClock,18);stageStartScore=stageTotalStart=score;objects=[];bullets=[];particles=[];blastTime=0;spawn=1.5;starSpawn=.5;pickupSpawn=Math.max(1,pickupSpawn);invuln=2;keys={};activePointer=null;dragging=false;lastMouseClientX=null;x=target=w/2;for(const d of supportDrones){d.x=x;d.y=Math.max(16,shipY()-55)}state='playing';document.body.classList.toggle('intermission',false);$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');applyTheme();openSector();audioGate();hud()}
 function notify(text){$('toast').textContent=text;toastTime=1.6}
 function collect(type){
@@ -980,7 +1081,7 @@ function collect(type){
   else if(supportTypes[type]){deployDrone(type)}
   else if(type==='wingBeacon'){if(wingmen.length<3)reinforce();for(const wing of wingmen)wing.ttl=Math.max(wing.ttl,wingDuration());notify('FLEET BEACON · ESCORTS REFRESHED')}
   else if(type==='overdrive'){overdriveTime=Math.round(8*tuning().duration);if(!gun){gun='pulse';fireTime=0}gunTime=Math.max(gunTime,overdriveTime);notify('OVERDRIVE · '+overdriveTime+'s · FASTER FIRE')}
-  else if(type==='shield'){shieldTime=Math.round(10*tuning().duration)+3*(runUpgrades.shield||0)+(activeShip.shield||0);notify('SHIELD · '+shieldTime+'s')}
+  else if(type==='shield'){shieldTime=fleet.ranks[3]+Math.round(10*tuning().duration)+3*(runUpgrades.shield||0)+(activeShip.shield||0);notify('SHIELD · '+shieldTime+'s')}
   else if(type==='slow'){slowTime=Math.round(8*tuning().duration);notify('SLOW MOTION · '+slowTime+'s')}
   else{magnetTime=Math.round(10*tuning().duration);notify('STAR MAGNET · '+magnetTime+'s')}
   if(mix)combine(mix);burst(x,shipY(),(guns[type]||boosts[type]).color,20);
@@ -1029,7 +1130,7 @@ function fire(){
     beamTime=.17;
     interceptBeam(x,py,7);
     for(const o of objects)if(!o.dead&&(o.kind==='rock'||o.kind==='invader')&&Math.abs(o.x-x)<o.r+7&&o.y<py){hitHostile(o,1+damageBonus())}
-    if(boss&&boss.hp>0){const turret=boss.turrets.find(t=>t.hp>0&&Math.abs(boss.x+t.dx-x)<15);if(turret)damageTurret(turret,1+damageBonus());else if(Math.abs(boss.x-x)<55)bossDamage(1+damageBonus())}
+    if(boss&&boss.hp>0){for(const e of boss.engines)if(e.hp&&Math.abs(boss.x+e.dx-x)<18)disableEngine(e,1+damageBonus());const turret=boss.turrets.find(t=>t.hp>0&&Math.abs(boss.x+t.dx-x)<15);if(turret)damageTurret(turret,1+damageBonus());else if(Math.abs(boss.x-x)<55)bossDamage(1+damageBonus())}
   }else if(gun==='lightning'){
     let px=x,y=py;const candidates=objects.filter(o=>!o.dead&&(o.kind==='rock'||o.kind==='invader')&&o.y<py).sort((a,b)=>Math.hypot(a.x-x,a.y-py)-Math.hypot(b.x-x,b.y-py)).slice(0,3);
     lightningLinks=[];beamTime=.18;
@@ -1065,7 +1166,7 @@ function hudSuper(){
   if(isBonus){hudText('bonus-clock',Math.ceil(bonusTime)+'s');hudText('bonus-points','+'+bonusScore.toLocaleString()+' PTS · '+bonusCaught+' STARS')}
 }
 function hud(){
-  hudCountdown=.1;hudSuper();
+  hudCountdown=.1;hudSuper();if(state==='playing'){checkMission();if(contract)hudText('sector-hazard',missionText())}
   const bossAlive=!!boss&&boss.hp>0,tierGoal=[2,5,9][shipTier];
   document.body.classList.toggle('boss-active',bossAlive);
   hudText('ship-status',activeShip.name.toUpperCase()+' · EVOLUTION '+['I','II','III','IV'][shipTier]+(shipTier?' · '+tierNames[shipTier]:'')+(tierGoal?' · GUNS '+gunPickups+'/'+tierGoal:' · FULLY EVOLVED')+(Object.keys(runUpgrades).length?' · '+Object.values(runUpgrades).reduce((a,b)=>a+b,0)+' UPGRADES':''));
@@ -1082,7 +1183,7 @@ function hud(){
   hudText('next',bossAlive?'BOSS':flightMode==='survival'?Math.min(Math.floor(earned),goal)+' / '+goal+'s':Math.min(Math.floor(earned),goal).toLocaleString()+' / '+goal.toLocaleString());
   $('power-status').classList?.toggle('event-active',!!eventKind);
   const active=[];if(fusion)active.push(fusionNames[fusion]+' '+Math.ceil(fusionLeft)+'s');if(gravityLeft)active.push('GRAVITY SHIELD '+Math.ceil(gravityLeft)+'s');if(wingmen.length)active.push('WINGMEN '+wingmen.length+'/3');if(supportDrones.length)active.push('DRONES '+supportDrones.map(d=>supportTypes[d.type].short+' '+Math.ceil(d.ttl)+'s').join(' / '));if(overdriveTime>0)active.push('OVERDRIVE '+Math.ceil(overdriveTime)+'s');if(eventKind)active.push(events[eventKind].name+' '+Math.ceil(eventTime)+'s');if(gunTime>0&&!fusion)active.push(guns[gun].name+' '+Math.ceil(gunTime)+'s');if(shieldTime>0)active.push('SHIELD '+Math.ceil(shieldTime)+'s');if(slowTime>0)active.push('SLOW '+Math.ceil(slowTime)+'s');if(magnetTime>0)active.push('MAGNET '+Math.ceil(magnetTime)+'s');
-  hudText('power-status',inBonus()?'WORMHOLE BONUS · +'+pointText(100)+' PER STAR · COMBAT FROZEN':active.join(' · ')||(bossAlive?'AUTO-FIRE ON · STEER UNDER BOSS TO HIT':theme().hazard+' · Catch a gun to auto-fire'));
+  hudText('power-status',inBonus()?'WORMHOLE BONUS · +'+pointText(100)+' PER STAR · COMBAT FROZEN':active.join(' · ')||(bossAlive?'AUTO-FIRE ON · STEER UNDER BOSS TO HIT':contract?missionText():theme().hazard+' · Catch a gun to auto-fire'));
   hudText('score',Math.floor(score).toLocaleString());hudText('score-label',difficulty==='easy'?'SCORE':'SCORE ×'+tuning().score);hudText('lives',Array.from({length:maxLives()},(_,i)=>i<lives?'◆':'◇').join(' '));hudAttr('lives','aria-label',lives+' shields');
 }
 function start(){$('dock-transition').hidden=true;$('dock-status').hidden=true;$('records').disabled=false;$('restart-run').hidden=true;resetEvolution();boss=null;bossDefeated=false;enemyShots=[];gunPickups=0;shipTier=0;nextAtomicScore=tuning().atomic;atomicReady=false;atomicScore=atomicStars=atomicStarPoints=atomicPull=blastTime=stageStartScore=stageTotalStart=0;document.body.classList.toggle('intermission',false);level=1;applyTheme();gun='';gunTime=fireTime=shieldTime=slowTime=magnetTime=0;pickupSpawn=1;pickupIndex=0;bullets=[];keys={};dragging=false;activePointer=null;toastTime=0;score=0;lives=maxLives();$('best').textContent=modeBest().toLocaleString();time=0;spawn=.8;starSpawn=.4;objects=[];particles=[];invuln=0;lastMouseClientX=null;x=target=w/2;state='playing';$('overlay').style.display='none';$('pause').disabled=false;$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause game');$('toast').textContent='';openSector();audioGate();hud()}
@@ -1137,7 +1238,7 @@ if(pickupSpawn<=0){const sequence=['pulse','shield','rapid','missile','slow','sp
 if(eventKind==='invasion'&&!boss&&(invaderSpawn-=dt)<=0){invaderSpawn=2.1*tuning().spawn;objects.push({kind:'invader',x:35+Math.random()*(w-70),y:-25,r:14,speed:speed*.70,angle:0,fireAt:1.8})}
 if(gun||boss&&boss.hp>0){fireTime-=dt;if(fireTime<=0){fire();fireTime=gunInterval()}}
 updateBoss(worldDt);for(const e of enemyShots){e.age=(e.age||0)+worldDt;if(e.dead||e.age>30){e.dead=true;continue}e.prevX=e.x;e.prevY=e.y;if(!vortexActive()){e.x+=e.vx*worldDt;e.y+=e.vy*worldDt;}}
-for(const b of bullets){b.age=(b.age||0)+dt;if(b.age>12){b.dead=true;continue}const bx=b.x,by=b.y;guideMissile(b,dt);b.x+=b.vx*dt;b.y+=b.vy*dt;if(interceptBullet(b,bx,by))continue;if(boss&&boss.hp>0){const turret=boss.turrets.find(t=>t.hp>0&&Math.abs(b.x-boss.x-t.dx)<14+b.r&&Math.abs(b.y-boss.y-6)<17+b.r);if(turret){b.dead=true;damageTurret(turret,b.damage||1);continue}if(Math.abs(b.x-boss.x)<48+b.r&&Math.abs(b.y-boss.y)<24+b.r){b.dead=true;bossDamage(b.damage||1);continue}}for(const o of objects){if((o.kind==='rock'||o.kind==='invader')&&!o.dead&&!(o.grace>0)&&Math.hypot(b.x-o.x,b.y-o.y)<o.r+b.r){b.dead=true;const core=o.variant==='gunship'&&Math.abs(b.x-o.x)<7;hitHostile(o,(b.damage||1)+(core?1:0));sfx('rock');break}}}bullets=bullets.filter(b=>!b.dead&&b.y>-30&&b.y<h+40&&b.x>-30&&b.x<w+30);
+for(const b of bullets){b.age=(b.age||0)+dt;if(b.age>12){b.dead=true;continue}const bx=b.x,by=b.y;guideMissile(b,dt);b.x+=b.vx*dt;b.y+=b.vy*dt;if(interceptBullet(b,bx,by))continue;if(boss&&boss.hp>0){const pod=boss.engines.find(t=>t.hp>0&&Math.abs(b.x-boss.x-t.dx)<17+b.r&&Math.abs(b.y-boss.y)<23+b.r);if(pod){b.dead=true;disableEngine(pod,b.damage||1);continue}const turret=boss.turrets.find(t=>t.hp>0&&Math.abs(b.x-boss.x-t.dx)<14+b.r&&Math.abs(b.y-boss.y-6)<17+b.r);if(turret){b.dead=true;damageTurret(turret,b.damage||1);continue}if(Math.abs(b.x-boss.x)<48+b.r&&Math.abs(b.y-boss.y)<24+b.r){b.dead=true;bossDamage(b.damage||1);continue}}for(const o of objects){if((o.kind==='rock'||o.kind==='invader')&&!o.dead&&!(o.grace>0)&&Math.hypot(b.x-o.x,b.y-o.y)<o.r+b.r){b.dead=true;const core=o.variant==='gunship'&&Math.abs(b.x-o.x)<7;hitHostile(o,(b.damage||1)+(core?1:0));sfx('rock');break}}}bullets=bullets.filter(b=>!b.dead&&b.y>-30&&b.y<h+40&&b.x>-30&&b.x<w+30);
 if(beamTime>0&&!fusion&&gun==='laser')interceptBeam(x,shipY()-23,7);
 if(superTime>0&&superChoice.id==='quantum')interceptBeam(x,shipY()+8,30);
 for(const e of enemyShots){if(e.dead)continue;if(gravityLeft>0&&Math.hypot(e.x-x,e.y-shipY())<e.r+57){interceptShot(e);impact(x,shipY(),'#89ffd0',60,true);continue}if(Math.hypot(e.x-x,e.y-shipY())<e.r+11){if(shieldTime>0||phoenixActive()){impact(x,shipY(),'#9cfaff',47,true);e.dead=true;burst(e.x,e.y,phoenixActive()?'#ffad63':'#7cdbff',6)}else if(invuln<=0){e.dead=true;lives--;impact(x,shipY(),'#ff7295',42,true);resetCombo();invuln=1.5;sfx('hit');burst(x,shipY(),'#ff7caa',16);if(lives<=0){end();return}}}}enemyShots=enemyShots.filter(e=>!e.dead&&e.y>-50&&e.y<h+30&&e.x>-30&&e.x<w+30);
@@ -1266,129 +1367,154 @@ if(state!=='ready'){ctx.save();ctx.translate(x,shipY());if(!inBonus()){ctx.rotat
   if(gun==='drone'){ctx.fillStyle='#c4ffa0';for(const offset of [-34,34]){ctx.fillRect(offset-6,-4,12,8);ctx.fillRect(offset-2,-8,4,16);ctx.fillStyle='#82d4c1';ctx.fillRect(offset-2,5,4,6);ctx.fillStyle='#c4ffa0'}}
   ctx.restore();}
 if(toastTime>0&&state==='playing'){toastTime-=dt;if(toastTime<=0)$('toast').textContent=''} }
-// Cinematic-only renderer. World simulation, upgrades and transition timing stay unchanged.
-const dockEase=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
-let dockBackdrop=null,dockBackdropKey='';
-function dockPoly(c,pts,fill,stroke=null,width=1){c.beginPath();c.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)c.lineTo(...pts[i]);c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
-function dockLine(c,pts,color,width=1){c.beginPath();c.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)c.lineTo(...pts[i]);c.strokeStyle=color;c.lineWidth=width;c.stroke()}
-function dockGradient(c,x1,y1,x2,y2,stops){const g=c.createLinearGradient(x1,y1,x2,y2);for(const [at,col] of stops)g.addColorStop(at,col);return g}
-function dockGeometry(){
-  const cx=w/2,bw=Math.min(w*.96,h*2.12,920),farY=h*.22,nearY=h*.94,farW=bw*.19,nearW=bw*.45;
-  // Floor projection: parallel lines converge at the far airlock.
-  const floor=(u,z)=>{const v=z/(1.65-.65*z);return [cx+u*(farW+(nearW-farW)*v),farY+(nearY-farY)*v]};
-  return {cx,bw,farY,nearY,farW,nearW,floor,pad:floor(0,.71),gateH:Math.min(h*.145,farW*.72)};
-}
-function drawDockBackdrop(c,g){
-  const {cx,bw,farY,nearY,farW,nearW,floor,gateH}=g;
-  c.fillStyle=dockGradient(c,0,0,0,h,[[0,'#030818'],[.48,'#0a1730'],[1,'#101c30']]);c.fillRect(0,0,w,h);
-  for(const st of stars){c.fillStyle='#b6cce9';c.globalAlpha=.2+st.v*.42;c.fillRect(st.x*w,st.y*h,st.s,st.s)}c.globalAlpha=1;
-  const halo=c.createRadialGradient(cx,farY,0,cx,farY,bw*.65);halo.addColorStop(0,'#3c8dba42');halo.addColorStop(1,'#0a152800');c.fillStyle=halo;c.fillRect(0,0,w,h);
-  // Structural frame, raised side walls, and ceiling receding toward the airlock.
-  const outer=nearW*1.07,wallTop=h*.12,wallFar=farY-gateH;
-  dockPoly(c,[[cx-outer,wallTop],[cx-farW,wallFar],[cx+farW,wallFar],[cx+outer,wallTop],[cx+nearW,nearY],[cx-nearW,nearY]],'#111c2d','#426078',1.5);
-  dockPoly(c,[floor(-1,0),floor(1,0),floor(1,1),floor(-1,1)],dockGradient(c,0,farY,0,nearY,[[0,'#1e3348'],[.4,'#344b60'],[.7,'#23374b'],[1,'#101d30']]),'#5c8196');
-  for(const side of [-1,1]){
-    const innerFar=floor(side,0),innerNear=floor(side,1),outerFar=[cx+side*farW,wallFar],outerNear=[cx+side*outer,wallTop];
-    dockPoly(c,[outerFar,outerNear,innerNear,innerFar],dockGradient(c,cx,0,cx+side*outer,0,[[0,'#17283d'],[.6,'#30465b'],[1,'#0b1425']]),'#48647b');
-    for(const z of [.12,.35,.58,.81,1]){
-      const v=z/(1.65-.65*z),base=floor(side,z),top=[outerFar[0]+(outerNear[0]-outerFar[0])*v,outerFar[1]+(outerNear[1]-outerFar[1])*v],thick=Math.max(3,bw*.012*(.4+v));
-      dockPoly(c,[[top[0]-side*thick,top[1]],top,base,[base[0]-side*thick,base[1]]],'#4b6477','#111f32',1);
-      const ly=top[1]+(base[1]-top[1])*.34,lx=top[0]+(base[0]-top[0])*.34;
-      c.fillStyle='#96dfff';c.fillRect(lx-thick*.42,ly,thick*.85,Math.max(3,h*.009));
-      // Amber maintenance panels along the side walls.
-      const my=top[1]+(base[1]-top[1])*.7,mx=top[0]+(base[0]-top[0])*.7;
-      c.fillStyle='#102031';c.fillRect(mx-thick*1.8,my,thick*1.65,Math.max(5,h*.022));c.fillStyle='#e9b36d';c.fillRect(mx-thick*1.5,my+2,thick*.9,2);
-    }
-    dockLine(c,[floor(side,0),floor(side,1)],'#90b4c1',2);
-    dockLine(c,[floor(side*.91,0),floor(side*.91,1)],'#49accc88',2);
-    dockLine(c,[floor(side*.51,0),floor(side*.51,1)],'#adbdc455',1);
+// Carrier Command. Coordinates are lateral, vertical and forward.
+// Project each hull face from the moving camera and paint far to near.
+function flagshipModel(cx,cy,size,yaw,pitch,roll,gear,thrust,escort=false){
+ const id=escort?'interceptor':activeShip.id,cos=flightCosmetics,
+ color=escort?'#9dffe7':hullPaint(activeShip),glass=escort?'#6debff':cockpitOptions[cos.cockpit][1],
+ jet=escort?'#80efff':trailOptions[cos.trail][1]||'#81eaff',faces=[],
+ sy=Math.sin(yaw),cyaw=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch),sr=Math.sin(roll),cr=Math.cos(roll);
+ function proj([a,b,z]){
+  const u=a*cr-b*sr,v=a*sr+b*cr,X=u*cyaw-z*sy,D=u*sy+z*cyaw,Z=D*cp-v*sp,F=size/(1+Z*.0028);
+  return [cx+X*F,cy-(v*cp+D*sp)*F,Z]
+ }
+ function face(col,...vertices){const p=vertices.map(proj);faces.push([p.reduce((s,q)=>s+q[2],0)/p.length,p,col])}
+ function prism(nodes,y,d,top,side='#35455c'){
+  const front=nodes.map(([u,z])=>[u,y,z]),back=nodes.map(([u,z])=>[u,y-d,z]);
+  front.forEach((p,i)=>{const j=(i+1)%nodes.length;face(side,p,front[j],back[j],back[i])});face(top,...front)
+ }
+ const pattern=shipPixels[id],n=ships.findIndex(a=>a.id===id),span=42+pattern.filter(r=>r.startsWith('1')).length*3,sweep=12+(n%5)*4;
+ const tier=escort?0:shipTier,trim=escort?'#c7ffef':patternOptions[cos.pattern][1],steel='#879bb4';
+ for(const s of [-1,1]){
+  const wing=(points,y,d,col)=>prism(points.map(([a,z])=>[a*s,z]),y,d,col);
+  wing([[6,21],[span,-sweep],[span,-sweep-10],[9,-24]],1,4,s===1?'#647993':'#9caec0');
+  wing([[11,15],[span-2,-sweep],[span-2,-sweep-5],[13,-5]],1.5,.7,color);
+  wing([[21,-6],[span-6,-sweep-4],[21,-17]],1.8,.6,trim);
+  wing([[span-4,-sweep+7],[span,-sweep+10],[span+1,-sweep-11],[span-4,-sweep-12]],3,5,'#d4e9f6');
+  if(tier>0||gun)wing([[24,17],[26,17],[28,-21],[22,-21]],4,5,'#32445d');
+  const pod=13;
+  wing([[7,11],[16,16],[21,2],[20,-32],[8,-32]],6,11,steel);
+  wing([[9,7],[16,10],[18,0],[17,-26],[10,-26]],6.4,1,color);
+  for(let j=0;j<4;j++)wing([[11,-8-j*4],[17,-8-j*4],[17,-10-j*4],[11,-10-j*4]],7,1,'#1a2539');
+  face(color,[s*10,5,-27],[s*16,20,-34],[s*17,20,-23],[s*12,5,-7]);
+  face('#dcf7ff',[s*16,20,-34],[s*17,20,-23],[s*16,17,-21],[s*15,17,-32]);
+  if(tier>=2)wing([[29,-9],[34,-13],[34,-31],[29,-31]],5,8,tier===3?'#ffc770':steel);
+  if(gear>0){const t=-4-gear*13;face('#afc3d1',[s*12,-3,-13],[s*15,-3,-13],[s*19,t,-12],[s*16,t,-12]);wing([[14,-7],[21,-7],[21,-19],[14,-19]],t+2,3,'#516883')}
+ }
+ prism([[-9,-29],[-10,9],[0,54+n%4*3],[10,9],[9,-29]],5,11,'#b1c6d7');
+ for(const s of [-1,1]){
+  face(s<0?'#eff6fc':steel,[0,5,54],[s*10,5,8],[0,12,1]);
+  face(color,[0,12,1],[s*10,5,8],[s*9,5,-29],[0,8,-29]);
+  face(s===1?'#164563':glass,[0,7,30],[s*6,8,6],[s*5,10,-6],[0,16,4]);
+  face('#183149',[0,16,4],[s*5,10,-6],[0,10,-10]);
+ }
+ if(gear>.02)prism([[-2,26],[2,26],[2,17],[-2,17]],-3,gear*14,'#8ca0b8');
+ ctx.save();ctx.lineWidth=Math.max(.4,size*.48);ctx.strokeStyle='#101d3288';ctx.lineJoin='round';
+ for(const [,points,col] of faces.sort((a,b)=>b[0]-a[0])){ctx.beginPath();for(const q of points)ctx.lineTo(q[0],q[1]);ctx.closePath();ctx.fillStyle=col;ctx.fill();ctx.stroke()}
+ if(pitch<1.48)for(const s of [-1,1]){
+  const [a,b]=proj([s*14,0,-33]),[tx,ty]=proj([s*14,0,-35-50*thrust]);
+  ctx.fillStyle='#071429';ctx.beginPath();ctx.ellipse(a,b,6*size,5*size,0,0,7);ctx.fill();
+  if(thrust>.02&&(escort||cos.trail!=='none')){
+   ctx.shadowColor=jet;ctx.shadowBlur=fullFX()?10:0;ctx.fillStyle=jet;ctx.beginPath();ctx.moveTo(a-5*size,b);ctx.lineTo(tx,ty);ctx.lineTo(a+5*size,b);ctx.fill();
+   ctx.fillStyle='#e8ffff';ctx.beginPath();ctx.arc(a,b,4*size,0,7);ctx.fill();ctx.shadowBlur=0;
   }
-  // Deck plates and rail seams.
-  for(let i=1;i<12;i++){const z=i/12;dockLine(c,[floor(-1,z),floor(1,z)],'#07132399',1);dockLine(c,[floor(-.92,z+.004),floor(.92,z+.004)],'#8aa9b322',1)}
-  for(const u of [-.75,-.25,.25,.75])dockLine(c,[floor(u,0),floor(u,1)],'#98bdcc25');
-  // Landing pad integrated into the deck, with beveled trim and hazard markings.
-  const padPts=(r=1)=>[floor(-.53*r,.71-.17*r),floor(.53*r,.71-.17*r),floor(.62*r,.71+.17*r),floor(-.62*r,.71+.17*r)];
-  dockPoly(c,padPts(1.07),'#0d1927','#89a9b1',1.4);
-  dockPoly(c,padPts(),dockGradient(c,0,g.pad[1]-h*.12,0,g.pad[1]+h*.14,[[0,'#304756'],[1,'#172a3d']]),'#58cbd3',1.5);
-  for(const side of [-1,1])for(let i=0;i<6;i++){
-    const a=.55+i*.049,b=a+.026;dockPoly(c,[floor(side*.55,a),floor(side*.61,a),floor(side*.61,b),floor(side*.55,b)],i%2?'#142638':'#f0b66c');
-  }
-  const [px,py]=g.pad,rx=Math.min(bw*.14,h*.19),ry=rx*.31;
-  c.beginPath();c.ellipse(px,py,rx,ry,0,0,Math.PI*2);c.strokeStyle='#6c99a7';c.lineWidth=2;c.stroke();
-  c.beginPath();c.ellipse(px,py,rx*.83,ry*.83,0,0,Math.PI*2);c.strokeStyle='#2c6679';c.lineWidth=1;c.stroke();
-  dockLine(c,[[px-rx*.3,py-ry*.5],[px-rx*.3,py+ry*.5]],'#c6d7de',2);dockLine(c,[[px+rx*.3,py-ry*.5],[px+rx*.3,py+ry*.5]],'#c6d7de',2);dockLine(c,[[px-rx*.3,py],[px+rx*.3,py]],'#c6d7de',2);
-  // Far airlock frame; space beyond it is visible when doors open.
-  const left=cx-farW,right=cx+farW,top=farY-gateH;
-  c.fillStyle='#020615';c.fillRect(left,top,farW*2,gateH);
-  for(let i=0;i<17;i++){c.fillStyle=i%4===0?'#b3efff':'#526c9f';c.fillRect(left+3+((i*41+7)%97)/100*(farW*2-6),top+3+((i*29)%89)/100*Math.max(1,gateH-6),i%4===0?1.7:1,1)}
-  dockLine(c,[[left-4,farY],[left-4,top-4],[right+4,top-4],[right+4,farY]],'#7795a7',3);
-  dockLine(c,[[left,top],[right,top]],'#91e6ed',2);
-  // Letterboxed vignette adds depth without a costly live blur.
-  const vignette=c.createRadialGradient(cx,h*.52,Math.min(w,h)*.12,cx,h*.5,Math.max(w*.52,h*.65));vignette.addColorStop(0,'#00000000');vignette.addColorStop(.7,'#00000005');vignette.addColorStop(1,'#01040bba');c.fillStyle=vignette;c.fillRect(0,0,w,h);
-}
-function dockBackground(g){
-  const key=[canvas.width,canvas.height,w,h].join(':');
-  if(!dockBackdrop||dockBackdropKey!==key){const surface=document.createElement('canvas');surface.width=canvas.width;surface.height=canvas.height;const c=surface.getContext('2d');if(c){c.setTransform(surface.width/w,0,0,surface.height/h,0,0);drawDockBackdrop(c,g);dockBackdrop=surface;dockBackdropKey=key}}
-  if(dockBackdrop)ctx.drawImage(dockBackdrop,0,0,w,h);else drawDockBackdrop(ctx,g);
-}
-function paintDockFighter(c,ship,cos,color,tier=0){
-  const pixels=shipPixels[ship.id],has=(r,k)=>pixels[r]?.[k]==='1';
-  // Extrude the exact selected hull silhouette rather than substituting generic art.
-  for(let r=0;r<pixels.length;r++)for(let k=0;k<9;k++)if(has(r,k)){const x=(k-4.5)*4,y=r*5-19;c.fillStyle='#101e2e';c.fillRect(x,y+4,4,5);if(!has(r,k+1)){c.fillStyle='#24364c';c.fillRect(x+4,y+2,2,5)}}
-  if(tier>=1){for(const s of [-1,1]){c.fillStyle='#193d50';c.fillRect(s*20-5,3,10,13);c.fillStyle='#83d6dd';c.fillRect(s*20-5,1,10,4)}}
-  if(tier>=2){for(const s of [-1,1]){c.fillStyle='#393c65';c.fillRect(s*13-4,12,8,12);c.fillStyle='#b6c6ff';c.fillRect(s*13-4,11,8,3)}}
-  if(tier>=3){for(const s of [-1,1]){c.fillStyle='#ffd27f';c.fillRect(s*24-2,-12,4,16)}}
-  for(let r=0;r<pixels.length;r++)for(let k=0;k<9;k++)if(has(r,k)){
-    const x=(k-4.5)*4,y=r*5-19,panel=cos?shipPanelColor(ship,pixels,r,k,color,cos):color;
-    c.fillStyle=panel;c.fillRect(x,y,4,5);c.fillStyle='#ffffff26';c.fillRect(x,y,4,1);c.fillStyle='#07152945';c.fillRect(x,y+4,4,1);
-    if(!has(r,k-1)){c.fillStyle='#ffffff70';c.fillRect(x,y,1,5)}if(!has(r,k+1)){c.fillStyle='#14273870';c.fillRect(x+3,y,1,5)}
-  }
-  c.fillStyle='#071624';c.beginPath();c.ellipse(0,-5,4.7,8,0,0,Math.PI*2);c.fill();
-  const glass=dockGradient(c,-4,-12,4,3,[[0,'#e9ffff'],[.24,cos?cockpitOptions[cos.cockpit][1]:'#91f7ff'],[1,'#18435c']]);c.fillStyle=glass;c.beginPath();c.ellipse(0,-5,3.4,6.5,0,0,Math.PI*2);c.fill();
-  c.fillStyle='#ccefff';c.fillRect(-1.8,-9,1,5);c.fillStyle='#1b2a3c';c.fillRect(-8,15,5,4);c.fillRect(3,15,5,4);
+ }
+ ctx.restore()
 }
 function drawDockScene(){
-  const p=state==='intermission'?1:Math.max(0,Math.min(1,dockElapsed/dockDuration)),launching=state==='launching',still=state==='intermission',g=dockGeometry(),{cx,bw,farY,farW,gateH,floor,pad}=g;
-  const low=graphicsMode==='low'||qualityStep===2,calm=reducedMotion;
-  ctx.clearRect(0,0,w,h);dockBackground(g);
-  const open=launching?dockEase(p/.23):Math.min(dockEase(p/.25),1-dockEase((p-.82)/.18));
-  const doorWidth=farW*(1-open),top=farY-gateH;
-  for(const side of [-1,1])if(doorWidth>.1){const x=side<0?cx-farW:cx+farW-doorWidth;ctx.fillStyle=dockGradient(ctx,x,top,x+doorWidth,farY,[[0,'#21344b'],[.5,'#56758a'],[1,'#152337']]);ctx.fillRect(x,top,doorWidth,gateH);ctx.strokeStyle='#7897aa';ctx.strokeRect(x,top,doorWidth,gateH);for(let i=1;i<4;i++)dockLine(ctx,[[x,top+gateH*i/4],[x+doorWidth,top+gateH*i/4]],'#16263b',1);ctx.fillStyle='#f6c578';ctx.fillRect(side<0?x+doorWidth-3:x,top+gateH*.2,3,gateH*.6)}
-  // Sequenced runway lights, bounded draw work and no accumulating particles.
-  for(const side of [-1,1])for(let i=0;i<10;i++){
-    const z=.12+i*.085,[lx,ly]=floor(side*.81,z),r=Math.max(1.4,bw*.006*(.55+z)),pulse=calm||still?.85:.55+.45*(.5+.5*Math.cos(i*.8+(launching?1:-1)*p*20));
-    if(!low){ctx.fillStyle='#71efff22';ctx.beginPath();ctx.ellipse(lx,ly,r*2.8,r*1.45,0,0,Math.PI*2);ctx.fill()}
-    ctx.globalAlpha=pulse;ctx.fillStyle='#aafaff';ctx.fillRect(lx-r,ly-r*.45,r*2,r*.9);ctx.globalAlpha=1;
+ const out=state==='launching',still=state==='intermission',p=still?1:dockElapsed/dockDuration,
+ ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)},calm=reducedMotion,
+ t=calm?(out?.8:.86):out?1-p:p,X=w/2,Y=h*.41,U=Math.min(w,h*1.26),accent=theme().accent;
+ ctx.save();ctx.clearRect(0,0,w,h);
+ function poly(col,...q){ctx.fillStyle=col;ctx.beginPath();for(const [a,b] of q)ctx.lineTo(a,b);ctx.closePath();ctx.fill()}
+ function line(col,d,...q){ctx.strokeStyle=col;ctx.lineWidth=d;ctx.beginPath();for(const [a,b] of q)ctx.lineTo(a,b);ctx.stroke()}
+ function glow(a,b,r,c){const g=ctx.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');ctx.fillStyle=g;ctx.fillRect(a-r,b-r,r*2,r*2)}
+ if(out&&t<.38){
+  const q=1-t/.38,run=ease(q),a=X+U*.09*Math.sin(q*5),b=h*(.72-.44*run);
+  // Chase camera clears the carrier lip. The runway drops away below.
+  const lip=h*(.49+run*.62);
+  poly('#1c344e',[0,lip],[w,lip],[w,h+U],[0,h+U]);
+  line(accent,3,[0,lip],[w,lip]);
+  for(const sign of [-1,1])for(let i=0;i<9;i++){
+    const y=lip+i*U*.09;
+    line('#54748f',2,[0,y],[w,y]);glow(X+sign*(U*.19+i*12),y,12,accent)
   }
-  const approach=dockEase((p-.04)/.63),settle=dockEase((p-.66)/.17),lift=dockEase((p-.13)/.22),departure=dockEase((p-.30)/.65);
-  const baseScale=Math.max(.65,Math.min(2.55,bw/150,h/115)),groundY=pad[1];
-  const px=launching?cx:cx+(w*dockOrigin-cx)*(1-approach),floorY=launching?groundY+(farY-gateH*.82-groundY)*departure:Math.min(h*.91,shipY())+(groundY-Math.min(h*.91,shipY()))*approach;
-  const height=launching?(h*.045*lift*(1-departure)):h*.065*approach*(1-settle),py=floorY-height;
-  const scale=baseScale*(launching?1+.08*lift-.67*departure:.67+.33*approach),pitch=calm?1:launching?1-.18*departure: .85+.15*settle;
-  const thrust=launching?(.12+.88*dockEase(p/.32))*(1-dockEase((p-.92)/.08)):1-dockEase((p-.48)/.35),gear=launching?1-dockEase((p-.19)/.19):dockEase((p-.43)/.25);
-  const tilt=calm?0:launching?0:Math.max(-.18,Math.min(.18,(cx-w*dockOrigin)/Math.max(1,w)*.5))*Math.sin(approach*Math.PI);
-  const color=flightCosmetics.paint==='stock'?activeShip.color:paintOptions[flightCosmetics.paint][1],jet=trailOptions[flightCosmetics.trail][1]||'#8deaff';
-  function fighter(sx,sy,sc,angle,isWing){
-    const opacity=launching?1-dockEase((p-.86)/.14):1,shadowY=sy+height+sc*9;
-    ctx.save();ctx.globalAlpha=opacity;
-    if(!low&&thrust>.02){const glow=ctx.createRadialGradient(sx,shadowY,0,sx,shadowY,sc*28);glow.addColorStop(0,flightCosmetics.trail==='none'?'#00000000':jet+'55');glow.addColorStop(1,'#00000000');ctx.save();ctx.globalAlpha=opacity*thrust;ctx.translate(sx,shadowY);ctx.scale(1,.38);ctx.translate(-sx,-shadowY);ctx.fillStyle=glow;ctx.fillRect(sx-sc*28,shadowY-sc*28,sc*56,sc*56);ctx.restore()}
-    ctx.fillStyle='#00081788';ctx.beginPath();ctx.ellipse(sx+sc*2,shadowY,sc*(17+height*.08),sc*5,0,0,Math.PI*2);ctx.fill();
-    ctx.translate(sx,sy);ctx.rotate(angle);ctx.scale(sc,sc*pitch);
-    if(gear>.05){for(const s of [-1,1]){dockLine(ctx,[[s*9,5],[s*(9+5*gear),12+5*gear]],'#9fb5c6',2);ctx.fillStyle='#293d4d';ctx.fillRect(s*(9+5*gear)-3,12+5*gear,6,3);ctx.fillStyle='#cce0e6';ctx.fillRect(s*(9+5*gear)-3,12+5*gear,6,1)}}
-    if(thrust>.02&&flightCosmetics.trail!=='none'){
-      const flicker=calm||still?1:.91+.09*Math.sin(p*72),len=(10+23*thrust)*flicker;
-      for(const s of [-1,1]){const ex=s*5.5;ctx.globalAlpha=opacity*.55*thrust;dockPoly(ctx,[[ex-4,17],[ex+4,17],[ex+1,17+len],[ex,19+len],[ex-1,17+len]],jet);ctx.globalAlpha=opacity*.95*thrust;dockPoly(ctx,[[ex-2,17],[ex+2,17],[ex,17+len*.58]],'#e4ffff');}
-      if(!low&&!calm){for(let i=0;i<6;i++){const d=(i*.19+p*2.5)%1;ctx.globalAlpha=opacity*(1-d)*thrust*.65;ctx.fillStyle=jet;ctx.fillRect(Math.sin(i*4)*4*(1+d),20+d*len*1.4,1.4,2.5)}}ctx.globalAlpha=opacity;
-    }
-    const ship=isWing?ships.find(s=>s.id==='interceptor'):activeShip,cos=isWing?null:flightCosmetics,paint=isWing?'#a6ffe7':color,tier=isWing?0:shipTier;
-    drawSprite('cinematic-hull:'+ship.id+':'+paint+':'+(cos?.pattern||'plain')+':'+(cos?.cockpit||'stock')+':'+tier,72,0,0,c=>paintDockFighter(c,ship,cos,paint,tier),4);ctx.restore();
+  for(let i=0;i<68;i++){
+   const d=(q*1.6+i*.618)%1,u=Math.cos(i*97)*w*.68,v=Math.sin(i*97)*h;
+   line('#c6ecff88',1,[X+d*u,h*.22+d*v],[X+d*u*(1+.16*run),h*.22+d*v*(1+.16*run)])
   }
-  // Escorts remain in their assigned formation slots, scaled with the lead fighter.
-  const gap=Math.min(bw*.24,36*scale);for(const wing of wingmen){const dx=wing.slot===0?-gap:wing.slot===1?gap:0,dy=wing.slot===2?-24*scale:9*scale;fighter(Math.max(12,Math.min(w-12,px+dx)),py+dy,scale*.51,tilt,true)}
-  fighter(px,py,scale,tilt,false);
-  if(!launching&&settle>.96){ctx.strokeStyle='#a7fce7';ctx.lineWidth=1.5;for(const s of [-1,1]){const a=floor(s*.48,.63),b=floor(s*.48,.79);dockLine(ctx,[a,b],'#a7fce7',2)}}
-  if(launching&&p>.60&&!calm&&!low){ctx.strokeStyle='#b9e9ff22';ctx.lineWidth=1.2;for(let i=0;i<10;i++){const a=(i*2.399),r=(p-.6)*h*.9+20,dx=Math.cos(a)*r,dy=Math.sin(a)*r*.55;dockLine(ctx,[[cx+dx,farY+dy],[cx+dx*1.2,farY+dy*1.2]],'#b9e9ff33')}}
+  const size=U*(.0044-.003*run);
+  wingmen.forEach((g,i)=>flagshipModel(a+U*[-.32,.32,0][i],b+U*(i===2?.28:.16),size*.42,0,.5,0,0,.85,true));
+  flagshipModel(a,b,size,.26*Math.sin(q*6),.37+.47*run,-.45*Math.sin(q*7),0,1.15);
+ }else if(t<.38){
+  const approach=ease(t/.51),f=U*(.005+.019*approach**3);
+  ctx.save();ctx.translate(X+U*.13*(1-approach),Y);ctx.rotate((1-approach)*-.17);ctx.scale(f,f);
+  for(const s of [-1,1]){
+   ctx.save();ctx.scale(s,1);
+   poly('#2e475f',[0,-29],[36,-28],[96,-5],[111,18],[66,28],[0,20]);
+   poly('#101b30',[0,-14],[68,-8],[105,9],[72,26],[0,19]);
+   poly('#738ca0',[22,-25],[50,-21],[96,-6],[66,-9],[31,-13]);
+   for(let i=0;i<8;i++){
+    const a=35+i*7;ctx.fillStyle=i%2?'#42536a':'#233349';ctx.fillRect(a,-5+i,6,17);
+    ctx.fillStyle=accent;ctx.fillRect(a+1,i,4,1);ctx.fillStyle='#ffc88a';ctx.fillRect(a+2,7+i,3,.7)
+   }
+   for(const a of [44,65,86]){glow(a,13,14,'#39afff');glow(a,13,6,'#eaffff')}
+   ctx.restore()
+  }
+  ctx.fillStyle='#0a1321';ctx.fillRect(-33,-14,66,32);ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.strokeRect(-33,-14,66,32);
+  for(const s of [-1,1]){const q=32*(1-ease((t-.08)/.24));ctx.fillStyle='#526a82';ctx.fillRect(s<0?-32:32-q,-13,q,30)}
+  ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 6px monospace';ctx.fillText('CV  •  07',0,-18);ctx.restore();
+  const a=X-U*.12*(1-approach),b=h*(.7-.25*approach);
+  wingmen.forEach((g,i)=>flagshipModel(a+U*[-.32,.32,0][i],b+U*(i===2?.16:.06),U*.0014,.15,.5,0,0,.65,true));
+  flagshipModel(a,b,U*(.0037-.002*approach),-.24*(1-approach),.5,.34*Math.sin(t*12),0,1);
+ }else{
+  const fly=ease((t-.38)/.32),land=ease((t-.67)/.18),grip=ease((t-.84)/.12),near=U*(.25+.13*fly),deck=h*.74,
+  vx=X+near*.34*fly,vy=h*.29,door=near*.42;
+  const P=(u,z)=>[vx+(u*near+X-vx)*z,vy+(deck-vy)*z];
+  ctx.fillStyle='#060f1d';ctx.fillRect(0,0,w,h);
+  const bg=ctx.createLinearGradient(0,vy,0,h);bg.addColorStop(0,'#39536d');bg.addColorStop(.55,'#182d44');bg.addColorStop(1,'#071021');
+  ctx.fillStyle=bg;ctx.fillRect(0,vy,w,h-vy);
+  ctx.fillStyle='#192d43';ctx.fillRect(vx-door,vy-door*.66,door*2,door*.75);
+  ctx.fillStyle='#030815';ctx.fillRect(vx-door*(1-grip),vy-door*.62,door*2*(1-grip),door*.69);
+  for(const s of [-1,1]){
+   const rail=vx+s*door;
+   line('#91d8ea',2,[rail,vy-door*.65],[rail,vy+door*.1]);
+   for(let j=0;j<5;j++)glow(rail,vy-door*(.54-j*.12),5,'#ffbc5b');
+   poly('#0c192a',P(s*1.3,.26),P(s*1.3,2),[s<0?-w:2*w,0],[vx+s*door,0]);
+   for(let j=0;j<16;j++){
+    const z=.27+1.66*((j+(calm?0:(fly*4)%1))/16)**2,[a,b]=P(s*1.3,z);
+    line('#526d83',Math.max(1,z*7),[a,b],[a,b-h*z*.8],[vx,vy-h*z*.43]);
+    line('#142234',Math.max(1,z*4),[a,b],[a,b-h*z*.78]);
+    line(accent,2*z,[a,b-h*z*.24],[a,b-h*z*.42]);
+    line('#9cc8ed35',1,P(-1.3,z),P(1.3,z));
+    for(const u of [.83,1.16]){const [l,m]=P(s*u,z);glow(l,m,13*z,accent+'88');ctx.fillStyle='#c5ffff';ctx.fillRect(l-3*z,m,6*z,2*z)}
+   }
+   for(const u of [.3,.93,1.2])line('#99adbf66',1.3,P(s*u,.29),P(s*u,2));
+   for(let j=0;j<8;j++)line('#edb660',3,P(s*.72,.7+j*.068),P(s*.72,.74+j*.068));
+   for(let j=0;j<11;j++){ctx.fillStyle=j%3?'#88c6d6':'#ffbc76';ctx.fillRect(X+s*U*(.22+j*.023),h*.23,3,5)}
+  }
+  const pad=(r,col,d)=>{ctx.strokeStyle=col;ctx.lineWidth=d;ctx.beginPath();ctx.ellipse(X,deck,near*r,near*r*.31,0,0,7);ctx.stroke()};
+  pad(.68,accent,2);pad(.61,'#68889d',1);
+  const size=U*(.001+.0036*fly),px=X+(vx-X)*(1-fly),py=vy+(deck-vy)*fly-size*17-(1-land)*U*.15*fly;
+  ctx.fillStyle='#02081399';ctx.beginPath();ctx.ellipse(px,vy+(deck-vy)*fly,size*53,size*12,0,0,7);ctx.fill();
+  if(!calm)for(const s of [-1,1]){
+   glow(px+s*size*16,deck,near*.33,'#4edfff'+(land>.85?'12':'65'));
+   for(let i=0;i<12;i++){const q=(t*4+i*.17)%1;ctx.globalAlpha=(1-q)*fly*(1-grip)*.22;glow(X+s*(.08+q*.72)*near,deck-q*24,near*(.1+q*.23),'#cefaff')}
+   ctx.globalAlpha=1
+  }
+  flagshipModel(px,py,size,.88*fly,.45-.19*fly,.19*(1-fly),ease((t-.52)/.18),1-land*.98);
+  for(const s of [-1,1]){
+   const a=X+s*near*.86,b=deck+near*.12,j=[a+s*near*.05,b-near*.42],tip=[a-s*near*(.12+.52*grip),b-near*(.25+.04*Math.cos(t*40))];
+   line('#101923',near*.085,[a,b],j,tip);line('#d38638',near*.049,[a,b],j,tip);
+   for(const [l,m] of [j,tip,[a,b]]){ctx.fillStyle='#687f93';ctx.beginPath();ctx.arc(l,m,near*.052,0,7);ctx.fill();glow(l,m,near*.04,accent)}
+   if(!calm&&grip>.75)for(let i=0;i<9;i++){const q=(i*.31+t*8)%1;line('#ffdd99',1,tip,[tip[0]+Math.sin(i*7)*q*28,tip[1]+q*q*42])}
+   ctx.fillStyle='#ffb75c';ctx.fillRect(X+s*near*(.48-.24*grip)-9,deck,18,6);
+  }
+ }
+ if(!calm){ctx.globalAlpha=1-ease(Math.abs(t-.38)/.045);ctx.fillStyle='#041020';ctx.fillRect(0,0,w,h)}
+ ctx.restore()
 }
+
 function frame(now){
   const elapsed=last?Math.max(0,(now-last)/1000):0;last=now;
   // Substep simulation during modest stalls; cap catch-up at 100ms to avoid teleporting hazards.
@@ -1406,13 +1532,29 @@ function frame(now){
 }updateUnlocks();$('ship-status').textContent=(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase()+' · COLLECT 2 GUNS TO EVOLVE';setMode(defaultMode());applyTheme();resize();graphicsUI();hudSuper();updateModeMenu();requestAnimationFrame(frame);
 
 // Update the original version label without modifying the PC layout.
+const patch=document.createElement('style');patch.textContent=`
+#controls,.flight-footer,.combat-hud,#thumb,.combat-hud>div,.combat-label{min-width:0;max-width:100%;box-sizing:border-box}
+body.mode-iphone #ship-status{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.18}
+body.mode-iphone .combat-hud{grid-template-columns:64px minmax(0,1fr) minmax(0,1.7fr)!important}
+body.mode-iphone:not(.fire-left) .combat-hud{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) 64px!important}
+body.mode-iphone #super-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(orientation:portrait){
+body.mode-iphone.intermission #overlay .card #title{font-size:23px}
+body.mode-iphone.intermission #title br{display:none}
+body.mode-iphone.intermission #title em{margin-left:7px}
+body.mode-iphone.intermission #dock-status{padding:5px;margin:5px 0;gap:4px}
+body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
+}
+#engineering{padding:6px;white-space:normal}
+#dock-transition{pointer-events:auto}
+`;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.5.1 · STARFIRE';
+if(versionLabel)versionLabel.textContent='V2.8.0 · GALACTIC WARFARE';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.5.1';
+const APP_VERSION='2.8.0';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
