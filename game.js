@@ -38,7 +38,16 @@ function unlockAudio(){if(muted)return;try{if(!audioCtx){const AC=window.AudioCo
 const soundNotes={gear:[[117,58,.29,0,.45],[340,124,.14,.16,.28]],boost:[[80,440,1,0,.35],[128,960,.86,.11,.18]],bay:[[280,450,.15,0,.15],[540,760,.2,.17,.14]],dock:[[330,180,.32,0,.13],[420,260,.38,.18,.11],[660,880,.12,.65,.14]],launch:[[180,520,.35,0,.16],[420,1050,.42,.22,.16]],intercept:[[880,260,.07,0,.085]],vortex:[[240,55,.55,0,.24],[600,125,.38,.08,.16]],phoenix:[[180,540,.30,0,.22],[480,960,.36,.12,.16]],charged:[[520,780,.10,0,.17],[780,1170,.14,.12,.21]],super:[[180,840,.38,0,.32],[95,58,.45,0,.25],[400,1100,.45,.1,.18]],warp:[[145,470,.28,0,.18],[330,660,.32,.07,.16]],boss:[[145,95,.23,0,.26],[95,62,.35,.28,.26],[180,100,.24,.58,.18]],atomic:[[90,40,.5,0,.35],[440,880,.25,.08,.2],[880,1320,.25,.25,.15]],shot:[[620,160,.075,0,.12]],pickup:[[660,880,.09,0,.25],[880,1320,.14,.08,.22]],star:[[1100,1500,.06,0,.16]],hit:[[140,45,.2,0,.4]],rock:[[190,65,.09,0,.18]],level:[[523,523,.1,0,.25],[659,659,.1,.1,.25],[784,1046,.2,.2,.25]],over:[[440,330,.16,0,.25],[330,220,.16,.15,.25],[220,80,.3,.3,.25]]};
 function sfx(kind){if(muted||!audioCtx||audioCtx.state!=='running'||document.hidden||state==='paused'||state==='ready')return;try{for(const [from,to,duration,delay,volume] of soundNotes[kind]||[]){if(activeAudioVoices>=MAX_AUDIO_VOICES)break;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),at=audioCtx.currentTime+delay;osc.type=kind==='hit'||kind==='rock'?'triangle':'sine';osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+duration);gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);osc.connect(gain);gain.connect(audioMaster);osc.start(at);osc.stop(at+duration+.02);activeAudioVoices++;osc.onended=()=>{activeAudioVoices=Math.max(0,activeAudioVoices-1);osc.disconnect();gain.disconnect()}}}catch{}}
 $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('neon-drift-muted',String(muted))}catch{}soundUI();if(!muted)unlockAudio();audioGate()});soundUI();
-const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const deviceMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+let motionChoice='System';
+try{const stored=localStorage.getItem('nd-motion');if(['Full','Gentle'].includes(stored))motionChoice=stored}catch{}
+let reducedMotion=motionChoice==='Gentle'||(motionChoice==='System'&&deviceMotion);
+function cycleMotion(){
+ motionChoice=({System:'Full',Full:'Gentle',Gentle:'System'})[motionChoice];
+ reducedMotion=motionChoice==='Gentle'||(motionChoice==='System'&&deviceMotion);
+ try{localStorage.setItem('nd-motion',motionChoice)}catch{}
+ sceneDirty=true;renderHomeSettings()
+}
 // Docking is a game sequence, not a decorative CSS animation. Default on even if
 // the OS requests reduced motion; use restrained motion in that case. Players
 // can explicitly turn the sequence off without changing their system settings.
@@ -431,10 +440,11 @@ function bakeGas(){
 }
 function singularity(r){
  bakeGas();
- const t=reducedMotion?1:Math.max(0,superChoice.duration-superTime);
+ const elapsed=Math.max(0,superChoice.duration-superTime);
+ const t=elapsed*(reducedMotion?.39:1);
  const grow=reducedMotion?1:Math.min(1,t/.32,superTime/.35);
  const size=r/100*(.08+.92*grow*(2-grow));
- ctx.save();ctx.rotate(-.31);ctx.scale(size,size);
+ ctx.save();ctx.rotate(-.31+(reducedMotion?0:.11*Math.sin(t*2)));ctx.scale(size,size);
  function layer(radius,tilt,rate,opacity,phase){
   ctx.save();ctx.scale(1,tilt);ctx.rotate(phase+t*rate);ctx.globalAlpha=opacity;
   ctx.drawImage(gasDisk,-radius,-radius,2*radius,2*radius);ctx.restore()
@@ -443,6 +453,24 @@ function singularity(r){
  bloom(ctx,0,0,88,'#7033db90');
  layer(111,.53,1.25,.83,0);
  layer(83,.51,2.15,.51,2);
+ // Gas streams accelerate toward the center, even at low graphics quality.
+ const strands=graphicsMode==='low'||qualityStep===2?16:34;
+ for(let i=0;i<strands;i++){
+  const u=(i*.618034+t*(.40+.036*(i%5)))%1;
+  const light=Math.sin(Math.PI*u),width=i%4===0?1.6:.8;
+  const tint=['#ffe19c','#90eeff','#fcafff','#ffc0a5'][i%4];
+  let ax,ay;
+  ctx.beginPath();
+  for(let j=0;j<=10;j++){
+   const q=Math.max(0,u-(10-j)*.0055);
+   const theta=i*1.794+q*3.1+6*q*q,d=108-q*89;
+   ax=d*Math.cos(theta);ay=d*.52*Math.sin(theta);
+   ctx.lineTo(ax,ay)
+  }
+  ctx.globalAlpha=light*.83;ctx.strokeStyle=tint;ctx.lineWidth=width;ctx.stroke();
+  if(i%3===0){bloom(ctx,ax,ay,4,tint);lens(ctx,ax,ay,1.2,'#fff')}
+ }
+ ctx.globalAlpha=1;
  // The far side appears above and below the shadow.
  layer(58,.97,2.8,.34,1);
  layer(40,1,4,.42,3);
@@ -698,8 +726,13 @@ let vortexX=.5,vortexY=.4,vortexFlash=0;
 const vortexRadius=()=>Math.min(205,Math.max(75,Math.min(w,h)*.42));
 const vortexActive=()=>superChoice.id==='vortex'&&superTime>0;
 function pullToVortex(o,center,dt,captureRadius){
-  const factor=1-Math.exp(-4.5*dt);
-  o.x+=(center.x-o.x)*factor;o.y+=(center.y-o.y)*factor;
+  // Angular motion preserves the original radial capture speed.
+  const dx=o.x-center.x,dy=o.y-center.y,fall=Math.exp(-4.5*dt);
+  const spin=dt*(reducedMotion?.72:2.6+3.6/(1+Math.hypot(dx,dy)/65));
+  const co=Math.cos(spin),si=Math.sin(spin);
+  const nx=center.x+fall*(dx*co-dy*si),ny=center.y+fall*(dy*co+dx*si);
+  if(nx<0||ny<0||nx>w||ny>h){o.x=center.x+dx*fall;o.y=center.y+dy*fall}
+  else{o.x=nx;o.y=ny}
   return Math.hypot(o.x-center.x,o.y-center.y)<=captureRadius;
 }
 const vortexWaveRadius=center=>Math.hypot(Math.max(center.x,w-center.x),Math.max(center.y,h-center.y))+40;
@@ -956,7 +989,7 @@ function renderHome(){
 function renderHomeSettings(){
   $('panel-title').textContent='Flight settings';$('panel-sub').textContent='These preferences are saved on this device.';
   const toggle=(id,label,value)=>'<button class="command-tile" type="button" data-setting="'+id+'"><span><strong>'+label+'</strong><small>'+value+'</small></span><span>›</span></button>';
-  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','Display style',displayNames[displayStyle])+toggle('graphics','Graphics',presetName()+(qualityStep?' · temporarily reduced':'')+' · tap to cycle')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+toggle('dock-cinematics','Docking animations',fleet.mode+' · tap to cycle')+'</div>';
+  $('panel-content').innerHTML='<div class="command-grid">'+toggle('sound','Sound',muted?'Off':'On')+toggle('crt','Display style',displayNames[displayStyle])+toggle('graphics','Graphics',presetName()+(qualityStep?' · temporarily reduced':'')+' · tap to cycle')+toggle('fire-side','Fire button',fireSide==='left'?'Left':'Right')+toggle('motion','Flight motion',motionChoice+(motionChoice==='System'?(deviceMotion?' (Gentle)':' (Full)'):'')+' · tap to cycle')+toggle('dock-cinematics','Docking animations',fleet.mode+' · tap to cycle')+'</div>';
 }
 
 function renderRestart(){
@@ -1100,7 +1133,7 @@ $('home-menu').addEventListener('click',()=>showPanel('home'));
 $('panel-content').addEventListener('click',e=>{
   const choice=e.target.closest('[data-home]');
   if(choice&&modalKind==='home'&&!choice.disabled){const dest=choice.dataset.home;if(dest==='launch'&&state==='paused'){closePanel(false);$('play').click()}else if(dest==='setup')beginSetup(true);else showPanel(dest);return;}
-  const setting=e.target.closest('[data-setting]');if(setting&&modalKind==='settings'){if(setting.dataset.setting==='dock-cinematics'){toggleDockingCinematics();renderHomeSettings();}else if(['sound','crt','graphics','fire-side'].includes(setting.dataset.setting)){$(setting.dataset.setting).click();renderHomeSettings();}}
+  const setting=e.target.closest('[data-setting]');if(setting&&modalKind==='settings'){if(setting.dataset.setting==='motion')cycleMotion();else if(setting.dataset.setting==='dock-cinematics'){toggleDockingCinematics();renderHomeSettings();}else if(['sound','crt','graphics','fire-side'].includes(setting.dataset.setting)){$(setting.dataset.setting).click();renderHomeSettings();}}
 });
 $('panel-content').addEventListener('click',e=>{if(e.target.closest('#confirm-restart'))restartFlight();else if(e.target.closest('#cancel-restart'))closePanel()});
 $('flight-panel').addEventListener('click',e=>{if(e.target===$('flight-panel'))closePanel()});
@@ -1254,7 +1287,7 @@ function finishLevel(){
   startDockTransition('docking');hud();
 }
 function startDockTransition(kind){
-  state=kind;dockCue=0;dockElapsed=0;dockDuration=fleet.mode==='Quick'||reducedMotion?3:kind==='docking'?DOCK_APPROACH_SECONDS:DOCK_LAUNCH_SECONDS;
+  state=kind;dockCue=0;dockElapsed=0;dockDuration=fleet.mode==='Quick'?3:kind==='docking'?DOCK_APPROACH_SECONDS:DOCK_LAUNCH_SECONDS;
   $('dock-skip').disabled=true;$('dock-progress').style.width='0%';
   $('overlay').style.display='none';$('dock-transition').hidden=false;
   $('dock-phase').textContent=kind==='docking'?'SECTOR '+level+' CLEARED · AUTO DOCK':'CLEAR FOR LAUNCH · SECTOR '+(level+1);
@@ -1285,6 +1318,7 @@ function tickDock(dt){
   if(state!=='docking'&&state!=='launching')return;
   dockElapsed=Math.min(dockDuration,dockElapsed+Math.max(0,dt));
   const p=dockElapsed/dockDuration,arriving=state==='docking';
+  if(!arriving&&p>.56)document.body.style.setProperty('--sector-art','url('+themes[level%themes.length].art+'.webp)');
   $('dock-skip').disabled=dockElapsed<DOCK_SKIP_DELAY;
   const cues=arriving?['Carrier 07 · approach authorized','Bay doors open · line up','Landing gear down','Touchdown · clamps engaged','Service crew online']:['Service arms clear','Ignition · gear retracting','Launching from bay 07','Formation established','Sector '+(level+1)+' ahead'];
   const stage=(arriving?[.14,.38,.81,.93]:[.12,.33,.62,.87]).filter(q=>p>=q).length;
@@ -1535,9 +1569,9 @@ function makeWeather(){
 }
 if(window.requestIdleCallback)window.requestIdleCallback(makeWeather);else setTimeout(makeWeather,550);
 let globeFrame,globeStamp='';
-function world(t,detail){
+function world(t,detail,idx=sectorIndex()){
  if(!weatherMap)return;
- const idx=sectorIndex(),r=Math.min(w,h)*[.145,.198,.122,.18,.135,.155][idx];
+ const r=Math.min(w,h)*[.145,.198,.122,.18,.135,.155][idx];
  const color=['#69bfff','#ce89ff','#ffae69','#83eeff','#ff7389','#75ecc1'][idx];
  const px=w*[.22,.77,.18,.67,.3,.75][idx]+Math.sin(t*.095)*r*.23,py=h*(.19+.085*(idx%3))+.2*r*Math.sin(t*.16);
  const stamp=idx+':'+detail+':'+(detail?Math.floor(t*[0,6,12,20][detail]):0);
@@ -1586,8 +1620,8 @@ function paintWorld(ctx,t,detail,idx,color){
  if(ringed)rings(true);
  ctx.restore()
 }
-function deepSpace(t,detail){
- world(t,detail);
+function deepSpace(t,detail,idx=sectorIndex()){
+ world(t,detail,idx);
  if(!detail)return;
  ctx.save();
  // Heat lightning behind the distant patrol. Local glow only.
@@ -1812,16 +1846,28 @@ function flagshipModel(cx,cy,size,yaw,pitch,roll,gear,thrust,escort=false){
  }
  ctx.restore()
 }
+function handoffShip(a,b,alpha,scale){
+ ctx.save();ctx.translate(a,b);ctx.scale(scale,scale);ctx.globalAlpha=alpha;
+ const color=flightCosmetics.paint==='stock'&&!activeShip.theme&&gun?guns[gun].color:hullPaint(activeShip);
+ drawSprite(['fighter',activeShip.id,color,flightCosmetics.pattern,flightCosmetics.cockpit,flightCosmetics.trail,shipTier,gun].join(':'),76,0,0,c=>fighter(c,activeShip,flightCosmetics,color,shipTier,gun),3);
+ if(shieldTime>0)drawSprite('shieldGlass',72,0,0,fieldGlass);
+ ctx.restore()
+}
 function drawDockScene(){
  const out=state==='launching',still=state==='intermission',p=still?1:dockElapsed/dockDuration,
  ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)},calm=reducedMotion,
- t=calm?(out?.8:.86):out?1-p:p,X=w/2,Y=h*.41,U=Math.min(w,h*1.26),accent=theme().accent;
+ t=out?1-p:p,X=w/2,Y=h*.41,U=Math.min(w,h*1.26),accent=theme().accent;
  ctx.save();ctx.clearRect(0,0,w,h);
  function poly(col,...q){ctx.fillStyle=col;ctx.beginPath();for(const [a,b] of q)ctx.lineTo(a,b);ctx.closePath();ctx.fill()}
  function line(col,d,...q){ctx.strokeStyle=col;ctx.lineWidth=d;ctx.beginPath();for(const [a,b] of q)ctx.lineTo(a,b);ctx.stroke()}
  function glow(a,b,r,c){const g=ctx.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');ctx.fillStyle=g;ctx.fillRect(a-r,b-r,r*2,r*2)}
+ if(t<.38){
+  ctx.save();ctx.globalAlpha=ease((.38-t)/.15);
+  const scene=out?level%themes.length:sectorIndex();deepSpace(calm||out?0:time,cinemaDetail(),scene);starField(0,themes[scene]);ctx.restore()
+ }
  if(out&&t<.38){
-  const q=1-t/.38,run=ease(q),a=X+U*.09*Math.sin(q*5),b=h*(.72-.44*run);
+  const q=1-t/.38,run=ease(q/.72),join=ease((q-.52)/.48),
+  a=X+(calm?0:U*.09*Math.sin(q*5)*(1-join)),b=h*(.72-.44*run)*(1-join)+shipY()*join;
   // Chase camera clears the carrier lip. The runway drops away below.
   const lip=h*(.49+run*.62);
   poly('#1c344e',[0,lip],[w,lip],[w,h+U],[0,h+U]);
@@ -1830,15 +1876,19 @@ function drawDockScene(){
     const y=lip+i*U*.09;
     line('#54748f',2,[0,y],[w,y]);glow(X+sign*(U*.19+i*12),y,12,accent)
   }
-  for(let i=0;i<68;i++){
+  if(!calm)for(let i=0;i<68;i++){
    const d=(q*1.6+i*.618)%1,u=Math.cos(i*97)*w*.68,v=Math.sin(i*97)*h;
    line('#c6ecff88',1,[X+d*u,h*.22+d*v],[X+d*u*(1+.16*run),h*.22+d*v*(1+.16*run)])
   }
-  const size=U*(.0044-.003*run);
+  const size=U*(.0044-.003*run)*(1-join)+.53*join;
+  ctx.save();ctx.globalAlpha=1-join;
   wingmen.forEach((g,i)=>flagshipModel(a+U*[-.32,.32,0][i],b+U*(i===2?.28:.16),size*.42,0,.5,0,0,.85,true));
-  flagshipModel(a,b,size,.26*Math.sin(q*6),.37+.47*run,-.45*Math.sin(q*7),0,1.15);
+  flagshipModel(a,b,size,calm?0:.26*Math.sin(q*6),.37+.47*run+.57*join,calm?0:-.45*Math.sin(q*7),0,1.15);
+  ctx.restore();
+  if(join>0)handoffShip(a,b,join,1.2+.55*(1-join));
  }else if(t<.38){
-  const approach=ease(t/.51),f=U*(.005+.019*approach**3);
+  const enter=ease(t/.155),approach=ease(t/.43),f=U*(.005+.019*approach**3);
+  ctx.save();ctx.globalAlpha=ease(t/.10);
   ctx.save();ctx.translate(X+U*.13*(1-approach),Y);ctx.rotate((1-approach)*-.17);ctx.scale(f,f);
   for(const s of [-1,1]){
    ctx.save();ctx.scale(s,1);
@@ -1855,9 +1905,15 @@ function drawDockScene(){
   ctx.fillStyle='#0a1321';ctx.fillRect(-33,-14,66,32);ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.strokeRect(-33,-14,66,32);
   for(const s of [-1,1]){const q=32*(1-ease((t-.08)/.24));ctx.fillStyle='#526a82';ctx.fillRect(s<0?-32:32-q,-13,q,30)}
   ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 6px monospace';ctx.fillText('CV  •  07',0,-18);ctx.restore();
-  const a=X-U*.12*(1-approach),b=h*(.7-.25*approach);
+  ctx.restore();
+  const a=dockOrigin*w*(1-enter)+(X-U*.12*(1-approach))*enter,
+  b=shipY()*(1-enter)+h*(.75-.34*approach)*enter;
+  const blend=ease((t-.045)/.1);
+  if(blend<1)handoffShip(a,b,1-blend,1.2+enter*.7);
+  ctx.save();ctx.globalAlpha=blend;
   wingmen.forEach((g,i)=>flagshipModel(a+U*[-.32,.32,0][i],b+U*(i===2?.16:.06),U*.0014,.15,.5,0,0,.65,true));
-  flagshipModel(a,b,U*(.0037-.002*approach),-.24*(1-approach),.5,.34*Math.sin(t*12),0,1);
+  flagshipModel(a,b,.54*(1-enter)+enter*U*(.0033-.002*approach),calm?0:-.24*(1-approach),1.45-.95*enter,calm?0:.34*Math.sin(t*12),0,1);
+  ctx.restore();
  }else{
   const fly=ease((t-.38)/.32),land=ease((t-.67)/.18),grip=ease((t-.84)/.12),near=U*(.25+.13*fly),deck=h*.74,
   vx=X+near*.34*fly,vy=h*.29,door=near*.42;
@@ -1902,7 +1958,7 @@ function drawDockScene(){
    ctx.fillStyle='#ffb75c';ctx.fillRect(X+s*near*(.48-.24*grip)-9,deck,18,6);
   }
  }
- if(!calm){ctx.globalAlpha=1-ease(Math.abs(t-.38)/.045);ctx.fillStyle='#041020';ctx.fillRect(0,0,w,h)}
+ {ctx.globalAlpha=1-ease(Math.abs(t-.38)/.045);ctx.fillStyle='#041020';ctx.fillRect(0,0,w,h)}
  ctx.restore()
 }
 
@@ -1941,12 +1997,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V3.0.0 · CINEMATIC UNIVERSE';
+if(versionLabel)versionLabel.textContent='V3.0.1 · CINEMATIC UNIVERSE';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='3.0.0';
+const APP_VERSION='3.0.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
