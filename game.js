@@ -458,9 +458,11 @@ function paintPickup(c,p){
 }
 function plasma(c,b){
  const r=b.r,col=b.color;
- bloom(c,0,0,r+9,col);facet(c,alloy(c,0,-6,0,21,col,col,'transparent'),[-r,-3],[0,-10],[r,-3],[0,21]);
- if(b.homing){facet(c,'#dbe8ff',[-3,2],[-6,7],[0,5],[6,7],[3,2]);lens(c,0,7,2,col,2)}
- lens(c,0,-2,r*.51,'#ffffff',3)
+ bloom(c,0,0,r+6,col);
+ c.lineCap='round';c.lineWidth=r*1.45;c.strokeStyle=alloy(c,0,-5,0,13,col,col,'transparent');
+ c.beginPath();c.moveTo(0,-4);c.lineTo(0,12);c.stroke();
+ lens(c,0,-2,r*.52,'#ffffff',1.68);
+ if(b.homing)lens(c,0,7,1.7,'#dbe8ff')
 }
 function fieldGlass(c){
  const g=c.createRadialGradient(0,0,12,0,0,31);g.addColorStop(0,'#41ccff00');g.addColorStop(.84,'#44b5ff40');g.addColorStop(1,'#a1faffbb');lens(c,0,0,31,g);
@@ -1539,7 +1541,10 @@ function systemAt(n){
  atlas.set(n,sys);return sys
 }
 function setSky(sys){
- document.body.style.setProperty('--sector-art',sys.art?'url('+sys.art+'.webp)':'none')
+ document.body.style.setProperty('--sector-art','none');
+ if(sys.art&&!sys.backdrop){
+  const img=new Image();sys.backdrop=img;img.src=sys.art+'.webp'
+ }
 }
 function buildPlanet(sys){
  // Local noise never consumes the gameplay RNG. Bake terrain and nebula once per level.
@@ -1578,9 +1583,9 @@ function buildPlanet(sys){
 }
 function drawSystem(sys,side){
  if(!sys.disk)buildPlanet(sys);
- const fit=Math.max(w/640,h/360),r=Math.min(w,h)*sys.radius;
+ const fit=Math.max(w/640,h/360),r=Math.min(w,h)*sys.radius*.61;
  ctx.drawImage(sys.skyFrame,(w-640*fit)/2,(h-360*fit)/2,640*fit,360*fit);
- ctx.translate(w*(.5-side*sys.offset),h*sys.latitude);
+ ctx.translate(w*(.5-side*sys.offset),h*sys.latitude*.82);
  ctx.scale(-side*r/100,r/100);
  const color=sys.colors[0];
  bloom(ctx,0,0,138,color+'89');
@@ -1927,9 +1932,27 @@ const systems=[
 function orbitalScene(t,detail,idx,sys){
  const [cx,cy,r,light,air]=sys.art?systems[idx]:[0,0,1,...sys.colors],fit=Math.max(w/400,h/225);
  const side=idx%2?1:-1,gas=sys.art?idx===2||idx===5:sys.banded;
- const radius=r*fit,phase=2.05+t*(.43+idx*.019);
+ const radius=Math.min(w,h)*(.115+r*.00125),phase=2.05+t*(.22+idx*.009);
  ctx.save();
- if(sys.art){ctx.translate(w/2+(cx-200)*fit,h/2+(cy-112.5)*fit);ctx.scale(-side*radius/100,radius/100)}else drawSystem(sys,side);
+ if(sys.art){
+  const img=sys.backdrop;
+  if(!img?.naturalWidth){ctx.restore();return}
+  // Feather the edges once so the original artwork can float in a wider sky.
+  if(!sys.softArt){
+   const art=document.createElement('canvas');art.width=800;art.height=450;
+   const c=art.getContext('2d');c.drawImage(img,0,0,800,450);
+   c.globalCompositeOperation='destination-in';
+   for(const g of [c.createLinearGradient(0,0,800,0),c.createLinearGradient(0,0,0,450)]){
+    for(const [f,col] of [[0,'transparent'],[.14,'black'],[.86,'black'],[1,'transparent']])g.addColorStop(f,col);
+    c.fillStyle=g;c.fillRect(0,0,800,450)
+   }
+   sys.softArt=art
+  }
+  ctx.translate(w*(.5-side*.255),h*(.18+.21*cy/225));
+  const k=radius/r;
+  ctx.drawImage(sys.softArt,-cx*k,-cy*k,400*k,225*k);
+  ctx.scale(-side*radius/100,radius/100)
+ }else drawSystem(sys,side);
  ctx.save();
  ctx.beginPath();ctx.arc(0,0,99,0,Math.PI*2);ctx.clip();
  // Surface lights rotate with longitude and compress at the limb.
@@ -1995,7 +2018,7 @@ function orbitalScene(t,detail,idx,sys){
 }
 function world(t,detail,idx,sys,n,clock){
  if(!weatherMap)return;
- const r=Math.min(w,h)*[.145,.198,.122,.18,.135,.155][idx];
+ const r=Math.min(w,h)*.55*[.145,.198,.122,.18,.135,.155][idx];
  const color=sys.colors?sys.colors[1]:['#69bfff','#ce89ff','#ffae69','#83eeff','#ff7389','#75ecc1'][idx];
  const px=w*[.22,.77,.18,.67,.3,.75][idx]+Math.sin(t*.095)*r*.23,py=h*(.19+.085*(idx%3))+.2*r*Math.sin(t*.16);
  const stamp=n+':'+detail+':'+(Math.floor(t*[3,8,12,20][detail]));
@@ -2047,43 +2070,40 @@ function paintWorld(ctx,t,detail,idx,color){
 // Behind the playable layer. Use sector time so pause freezes the whole fleet.
 function fleetBackdrop(clock,n,detail){
  const cycle=(clock+(n-1)*7%13)%52,small=Math.min(w,h);
- const limit=reducedMotion?.50:detail?.7:.58;
+ const limit=reducedMotion?.22:detail?.43:.32;
  ctx.save();
  if(n%2===0){ctx.translate(w,0);ctx.scale(-1,1)}
  if(cycle<14){
   const t=cycle/14,drift=reducedMotion?.18:1;
   ctx.globalAlpha=limit*Math.min(1,t*6,(1-t)*6);
   const craft=(team,j)=>{
-   const u=.23+.52*((t-.5)*drift+.5)-j*.045;
-   const y=h*(.18+j*.044+.042*Math.sin(6*t+j*.84+team*2)+team*.09);
+   const u=.34+.32*((t-.5)*drift+.5)-j*.045;
+   const y=h*(.12+j*.018+.022*Math.sin(6*t+j*.84+team*2)+team*.045);
    return [w*(team?1-u:u),y]
   };
   for(let team=0;team<2;team++){
    const col=team?'#ffa670':'#76dfff';
-   for(let j=0;j<(detail>1?5:3);j++){
+   for(let j=0;j<(detail>1?3:2);j++){
     const [a,b]=craft(team,j),[dx,dy]=craft(1-team,(j+1)%3);
-    const angle=Math.atan2(dy-b,dx-a),p=(clock*.78+j*.389+team*.53)%1;
-    ctx.save();ctx.translate(a,b);ctx.rotate(angle);ctx.scale(small/520,small/520);
-    facet(ctx,alloy(ctx,-6,0,-34,0,col,'transparent'),[-6,-1],[-34,0],[-6,1]);
-    facet(ctx,col,[10,0],[-8,-5],[-5,0],[-8,5]);
-    facet(ctx,'#35577c',[8,0],[-6,0],[-8,5]);ctx.restore();
+    const p=(clock*.51+j*.389+team*.53)%1;
+    lens(ctx,a,b,Math.min(1.45,small/360),col);
     if(j>=2)continue;
     if(p<.7){
      const f=p/.7,g=Math.max(0,f-.083);
-     ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();
+     ctx.strokeStyle=col;ctx.lineWidth=.7;ctx.beginPath();
      ctx.moveTo(a+(dx-a)*g,b+(dy-b)*g);ctx.lineTo(a+(dx-a)*f,b+(dy-b)*f);ctx.stroke()
     }else{
      const v=(p-.7)/.3;
-     bloom(ctx,dx,dy,1+Math.sin(v*Math.PI)*small*.038,col);
-     if(detail>1)for(let i=0;i<6;i++)lens(ctx,dx+Math.cos(i*7)*v*14,dy+Math.sin(i*7)*v*14,1-v,col)
+     bloom(ctx,dx,dy,1+Math.sin(v*Math.PI)*Math.min(6,small*.012),col);
+     
     }
    }
   }
  }
  if(cycle>=14&&cycle<30){
-  const p=(cycle-14)/16,size=Math.min(w*.85,h*1.25);
+  const p=(cycle-14)/16,size=Math.min(w*.22,h*.29);
   ctx.globalAlpha=limit*Math.min(1,p*6,(1-p)*6);
-  ctx.translate(w*.5+(p-.5)*(w+size*1.24)*(reducedMotion?.42:1),h*(.41-p*.23));
+  ctx.translate(w*.5+(p-.5)*(w+size*1.24)*(reducedMotion?.42:1),h*(.21-p*.10));
   ctx.rotate(-.18);ctx.scale(size/500,size/500);
   // Armoured broadside, twin launch decks and recessed engine bells.
   const metal=alloy(ctx,0,-61,0,60,'#728aa3','#2e4665','#111e36','#030b19');
@@ -2144,23 +2164,27 @@ function eclipseLight(seconds,n,px,py,r,front){
 }
 function deepSpace(t,detail,n=level,clock=time){
  const idx=(n-1)%6,sys=systemAt(n);
- orbitalScene(t,detail,idx,sys);
+ ctx.save();
+ ctx.fillStyle='#050916';ctx.fillRect(0,0,w,h);
+ orbitalScene(t*.67,detail,idx,sys);
  world(t,detail,idx,sys,n,clock);
+ ctx.fillStyle='rgba(4,7,19,.42)';ctx.fillRect(0,0,w,h);
+ ctx.restore();
  fleetBackdrop(clock,n,detail);
  if(!detail)return;
  ctx.save();
  // Heat lightning behind the distant patrol. Local glow only.
  const phase=(t+12)%23;
  if(detail>1&&phase<2.4){
-  ctx.globalAlpha=.36*Math.sin(phase*1.31)**2;
+  ctx.globalAlpha=.10*Math.sin(phase*1.31)**2;
   const a=w*.69,b=h*.24;bloom(ctx,a,b,Math.min(w,h)*.45,theme().accent);
   ctx.strokeStyle='#b5eaff';ctx.lineWidth=1;ctx.beginPath();
   for(let i=0;i<25;i++)ctx.lineTo(a+i*3-39,b+i*3-38+Math.sin(i*51)*6+Math.cos(i*5)*7);ctx.stroke()
  }
- const q=((t+1)%19)/5;
+ const q=((t+1)%34)/8;
  if(q<1){
   const a=w*(1.15-1.42*q),b=h*(.05+.39*q);
-  ctx.globalAlpha=.57;facet(ctx,alloy(ctx,a,b,a+116,b-42,'#bdfaff','transparent'),[a,b-1.3],[a+116,b-42],[a,b+1.3]);bloom(ctx,a,b,10,'#bffaff')
+  ctx.globalAlpha=.24;ctx.strokeStyle=alloy(ctx,a,b,a+32,b-12,'#bdfaff','transparent');ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(a+32,b-12);ctx.stroke();bloom(ctx,a,b,3,'#bffaff')
  }
 
  ctx.restore()
@@ -2481,7 +2505,7 @@ if(fullFX()&&!inBonus()){
 }
 if(!inBonus()&&beamTime>0&&!fusion&&gun==='laser')railBeam(12,'#ff477a');
 if(!inBonus()&&beamTime>0&&(fusion==='storm'||fusion==='fan'||(!fusion&&gun==='lightning'))){ctx.save();ctx.beginPath();for(const [ax,ay,bx,by] of lightningLinks){ctx.moveTo(ax,ay);if(fusion!=='fan')ctx.lineTo((ax+bx)/2+9,(ay+by)/2);ctx.lineTo(bx,by)}ctx.globalAlpha=.20;ctx.strokeStyle=fusion==='fan'?'#da72ff':'#8ed5ff';ctx.lineWidth=8;ctx.stroke();ctx.globalAlpha=1;ctx.strokeStyle=fusion==='fan'?'#ffd2ff':'#b5e8ff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
-for(const e of enemyShots){if(e.dead)continue;drawSprite('hostile-shot:'+e.r,48,e.x,e.y,c=>{const r=e.r;bloom(c,0,0,14,'#ff285c');c.strokeStyle='#470c23';c.lineWidth=2;c.fillStyle=HOSTILE_SHOT_COLOR;c.beginPath();c.moveTo(-r,-r);c.lineTo(0,-r*.4);c.lineTo(r,-r);c.lineTo(r*.65,r*.35);c.lineTo(0,r*1.45);c.lineTo(-r*.65,r*.35);c.closePath();c.fill();c.stroke();c.fillStyle='#ffb7c7';c.fillRect(-1.5,-r*.25,3,r*.9)})}
+for(const e of enemyShots){if(e.dead)continue;drawSprite('hostile-shot:'+e.r,48,e.x,e.y,c=>{const r=e.r;bloom(c,0,0,14,'#ff285c');c.strokeStyle='#470c23';c.lineWidth=2;lens(c,0,0,r*1.12,HOSTILE_SHOT_COLOR);c.stroke();lens(c,-.5,-.5,r*.51,'#ffe6ef')})}
 for(const b of bullets){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vx,-b.vy));drawSprite('bolt:'+b.color+':'+b.r+':'+!!b.homing,48,0,0,c=>plasma(c,b));ctx.restore()}
 for(const p of particles){if(state==='playing'||state==='over'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}ctx.globalAlpha=Math.max(0,p.life/.6);if(!fullFX()){ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);continue}ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*.042,p.y-p.vy*.042);ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.stroke()}particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
 if(state!=='ready'&&!inBonus()){drawWingmen();drawSupportDrones()}
@@ -2712,12 +2736,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V3.6.0 · SHIPYARD EVOLUTION';
+if(versionLabel)versionLabel.textContent='V3.6.1 · SHIPYARD EVOLUTION';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='3.6.0';
+const APP_VERSION='3.6.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
