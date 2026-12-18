@@ -388,15 +388,75 @@ function fieldGlass(c){
   c.beginPath();for(let n=0;n<6;n++)c.lineTo(a+6*Math.sin(n*Math.PI/3),b+6*Math.cos(n*Math.PI/3));c.closePath();c.strokeStyle='#a4eaff57';c.lineWidth=.5;c.stroke()
  }
 }
-function singularity(r){
- ctx.save();ctx.rotate(-.32);ctx.scale(r/100,r/100);
- bloom(ctx,0,0,100,'#8127f4d9');
- for(let i=0;i<12;i++){
-  const a=i*2.4+(reducedMotion?0:time*(1+i%3*.25));ctx.strokeStyle=['#ffcafd99','#70ddff87','#cb80ffcc'][i%3];ctx.lineWidth=i%4+1;
-  ctx.beginPath();ctx.ellipse(0,0,32+5*i,15+2*i,.05*i,a,a+1.7);ctx.stroke()
+// Precompute a turbulent spiral in disk coordinates. Reuse it for both
+// sides of the disk and the bent image behind the event horizon.
+let gasDisk;
+function bakeGas(){
+ if(gasDisk)return;
+ const n=512,s=document.createElement('canvas');s.width=s.height=n;
+ const c=s.getContext('2d'),im=c.createImageData(n,n),data=im.data;
+ let seed=4729;
+ const noise=new Float32Array(65536);
+ for(let i=0;i<noise.length;i++){seed=seed*16807%2147483647;noise[i]=seed/2147483647}
+ function sample(u,v){
+  const i=Math.floor(u),j=Math.floor(v),x=u-i,y=v-j;
+  const a=(j&255)<<8,b=((j+1)&255)<<8,l=i&255,k=(i+1)&255;
+  return (noise[a+l]*(1-x)+noise[a+k]*x)*(1-y)+(noise[b+l]*(1-x)+noise[b+k]*x)*y
  }
- bloom(ctx,0,0,43,'#ffd8ff');lens(ctx,0,0,23,'#07041c');ctx.lineWidth=2;ctx.strokeStyle='#ffe4ff';ctx.stroke();
- ctx.beginPath();ctx.ellipse(0,0,57,10,0,0,Math.PI);ctx.stroke();ctx.restore()
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const u=x/256-1,v=y/256-1,d=Math.sqrt(u*u+v*v);
+  if(d>1||d<.163)continue;
+  const twist=-6.2*Math.log(d),co=Math.cos(twist),si=Math.sin(twist);
+  const a=u*co-v*si,b=u*si+v*co;
+  const mist=sample(a*7,b*7),eddy=sample(a*22+mist,b*22+mist);
+  const streak=d*172+5*mist+1.4*eddy+sample(u*7,v*7)*2;
+  const fine=sample(streak,a*10+b*7),grit=sample(a*95,b*95);
+  const arm=.5+.5*Math.sin(Math.atan2(b,a)*3+mist*2);
+  const light=(.65*mist+.55*arm+.68*eddy+.54*fine+.26*grit);
+  const f=Math.max(0,1-d),heat=Math.min(1,f*f*1.6+.36*arm+.22*fine);
+  const density=Math.min(1,Math.max(0,(light-.8)*1.28)*f*f*2.1)*Math.min(1,(d-.163)*18);
+  const k=4*(y*n+x);
+  data[k]=76+145*heat+45*fine;data[k+1]=35+110*heat*heat+95*grit*fine;
+  data[k+2]=245+50*arm;data[k+3]=density*245;
+ }
+ c.putImageData(im,0,0);gasDisk=s
+}
+function singularity(r){
+ bakeGas();
+ const t=reducedMotion?1:Math.max(0,superChoice.duration-superTime);
+ const grow=reducedMotion?1:Math.min(1,t/.32,superTime/.35);
+ const size=r/100*(.08+.92*grow*(2-grow));
+ ctx.save();ctx.rotate(-.31);ctx.scale(size,size);
+ function layer(radius,tilt,rate,opacity,phase){
+  ctx.save();ctx.scale(1,tilt);ctx.rotate(phase+t*rate);ctx.globalAlpha=opacity;
+  ctx.drawImage(gasDisk,-radius,-radius,2*radius,2*radius);ctx.restore()
+ }
+ ctx.globalCompositeOperation='source-over';
+ bloom(ctx,0,0,88,'#7033db90');
+ layer(111,.53,1.25,.83,0);
+ layer(83,.51,2.15,.51,2);
+ // The far side appears above and below the shadow.
+ layer(58,.97,2.8,.34,1);
+ layer(40,1,4,.42,3);
+ const ring=ctx.createRadialGradient(0,0,17,0,0,39);
+ for(const [stop,col] of [[0,'#ffab70'],[.055,'#fffaff'],[.13,'#ff933b'],[.26,'#fa542898'],[.54,'#a649fb45'],[1,'#542cf000']])ring.addColorStop(stop,col);
+ ctx.globalCompositeOperation='source-over';lens(ctx,0,0,39,ring);
+ ctx.globalCompositeOperation='source-over';lens(ctx,0,0,17.4,'#02010b');
+ ctx.strokeStyle='#fff4de';ctx.lineWidth=.72;ctx.stroke();
+ ctx.globalCompositeOperation='source-over';
+ // The near edge crosses in front of the shadow.
+ ctx.save();ctx.beginPath();ctx.rect(-110,0,220,70);ctx.clip();
+ layer(96,.32,1.75,.49,1.4);
+ layer(61,.33,3.3,.71,2);
+ ctx.restore();
+ if(fullFX()){
+  for(let i=0;i<85;i++){
+   const q=(i*.618034+t*(.31+.025*(i%5)))%1,d=95-75*q,a=i*2.4+2*q+4*q*q;
+   ctx.beginPath();ctx.ellipse(0,0,d,d*.52,0,a,a+.025+.16*q*q);
+   ctx.globalAlpha=Math.sin(q*Math.PI)*.72;ctx.strokeStyle=i%4?'#e6ceff':'#69eaff';ctx.lineWidth=.36+(i%3)*.19;ctx.stroke()
+  }
+ }
+ ctx.restore()
 }
 function railBeam(radius,color){
  ctx.save();const y=shipY()-19;
@@ -647,6 +707,9 @@ function chargeSuper(amount){if(superTime>0||inBonus())return;const prev=superCh
 function resetCombat(){resetFX();fusion='';fusionLeft=gravityLeft=novaLeft=0;superChoice=superWeapons.find(a=>a.id===profile.superChoice)||superWeapons[0];superCharge=superTime=superFireClock=0;vortexFlash=0;resetCombo();runPeakCombo=0;savedFlight=null;bonusTime=bonusScore=bonusCaught=0;document.body.classList.toggle('wormhole-active',false);resetPortal()}
 function resetPortal(){portalCountdown=36+Math.random()*15;portalUsed=false;portalTries=0}
 function superEnabled(){return state==='playing'&&boss?.fall==null&&!modalKind&&!inBonus()&&superCharge>=100&&superTime<=0}
+// Warm the texture off the active combat path.
+if(window.requestIdleCallback)window.requestIdleCallback(bakeGas);
+else setTimeout(bakeGas,350);
 function activateSuper(){
   if(!superEnabled())return false;if(boss?.fall!=null)return false;superCharge=0;superTime=superChoice.duration;superFireClock=0;runStats.superUses++;
   if(superChoice.id==='emp'){for(const e of enemyShots)burst(e.x,e.y,'#b3a7ff',3);enemyShots=[];if(boss){boss.warning=false;boss.attack=Math.max(boss.attack,1.4)}}
@@ -1479,18 +1542,19 @@ if(state==='playing'&&!reducedMotion&&graphicsMode!=='low'&&qualityStep<2){
 }
 if(sectorWarp>0&&!reducedMotion){ctx.save();ctx.strokeStyle=t.accent;ctx.globalAlpha=sectorWarp*.16;ctx.lineWidth=1.4;ctx.beginPath();for(const st of stars){const sx=st.x*w,sy=st.y*h,dx=sx-w/2,dy=sy-h/2;ctx.moveTo(sx,sy);ctx.lineTo(sx+dx*.16*sectorWarp,sy+dy*.16*sectorWarp)}ctx.stroke();ctx.restore()}
 if(sectorIndex()===4&&gravityPulse>4.5&&!boss){const cx=w*(.5+.18*Math.sin(time*.7));ctx.save();ctx.strokeStyle='#f9aaff36';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,h*.4,Math.min(w*.17,140),Math.min(h*.3,115),.5,0,7);ctx.stroke();ctx.restore()}
+if(superChoice.id==='vortex')drawSuper();
 tacticalLines();for(const o of objects){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.angle);ctx.lineWidth=1.5;if(o.kind==='pickup'){ctx.rotate(-o.angle);const p=guns[o.type]||boosts[o.type];
 drawSprite('pickup:'+o.type,80,0,0,c=>paintPickup(c,p));
 const labelSize=w>=650?14:12;const mix=fusionFor(o.type);drawPickupLabel(mix?'✦ '+fusionNames[mix]:p.name,mix?'#ffeb85':p.color,labelSize,o.x,31)}else if(o.kind==='portal'){drawSprite('wormhole',90,0,0,c=>paintPortal(c));ctx.rotate(-o.angle);drawPickupLabel('WORMHOLE','#e0d4ff',13,o.x,37)}else if(o.kind==='star'){drawSprite('star:'+Math.round(o.r),80,0,0,c=>paintStar(c,Math.round(o.r)))}else if(o.kind==='invader'){ctx.rotate(-o.angle);const v=o.variant||'scout';drawSprite('invader:'+v,86,0,0,c=>paintInvader(c,v));if(v==='diver'&&o.divePhase===1){ctx.strokeStyle='#ffe5a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,23,0,Math.PI*2);ctx.stroke()}if(o.hp>1||o.maxHp){ctx.fillStyle='#1b2236';ctx.fillRect(-18,-25,36,4);ctx.fillStyle=o.variant==='miniboss'?'#ff6e85':o.variant==='convoy'?'#ffbf78':'#d0ff94';ctx.fillRect(-18,-25,36*Math.min(1,o.hp/(o.maxHp||3)),4)}}else{const r=Math.round(o.r);if(o.fracture){drawSprite('fracture:'+r+':'+o.hp,96,0,0,c=>{paintRock(c,r,'#ffbd85');c.strokeStyle=o.hp===1?'#fff0bd':'#ffbd85';c.lineWidth=2;c.beginPath();c.moveTo(-r*.3,-r*.85);c.lineTo(r*.12,-r*.22);c.lineTo(-r*.18,r*.12);c.lineTo(r*.42,r*.8);c.stroke()})}else if(o.fragment){drawSprite('fragment:'+r,48,0,0,c=>paintRock(c,r,'#ffca8e'))}else if(o.variant){drawSprite('special:'+o.variant+':'+r+':'+(o.hp||0),96,0,0,c=>paintSpecial(c,o.variant,r,o.hp))}else drawSprite('rock:'+t.rock+':'+r,96,0,0,c=>paintRock(c,r,t.rock))}ctx.restore()}
 if(blastTime>0){ctx.save();ctx.globalAlpha=blastTime*.65;ctx.strokeStyle='#ffe87b';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,shipY(),reducedMotion?80:(1-blastTime)*Math.hypot(w,h),0,Math.PI*2);ctx.stroke();ctx.restore()}
-drawBoss();drawSuper();flightFX();
+drawBoss();if(superChoice.id!=='vortex')drawSuper();flightFX();
 if(!inBonus()&&beamTime>0&&!fusion&&gun==='laser')railBeam(12,'#ff477a');
 if(!inBonus()&&beamTime>0&&(fusion==='storm'||fusion==='fan'||(!fusion&&gun==='lightning'))){ctx.save();ctx.beginPath();for(const [ax,ay,bx,by] of lightningLinks){ctx.moveTo(ax,ay);if(fusion!=='fan')ctx.lineTo((ax+bx)/2+9,(ay+by)/2);ctx.lineTo(bx,by)}ctx.globalAlpha=.20;ctx.strokeStyle=fusion==='fan'?'#da72ff':'#8ed5ff';ctx.lineWidth=8;ctx.stroke();ctx.globalAlpha=1;ctx.strokeStyle=fusion==='fan'?'#ffd2ff':'#b5e8ff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
 for(const e of enemyShots){if(e.dead)continue;drawSprite('hostile-shot:'+e.r,48,e.x,e.y,c=>{const r=e.r;bloom(c,0,0,14,'#ff285c');c.strokeStyle='#470c23';c.lineWidth=2;c.fillStyle=HOSTILE_SHOT_COLOR;c.beginPath();c.moveTo(-r,-r);c.lineTo(0,-r*.4);c.lineTo(r,-r);c.lineTo(r*.65,r*.35);c.lineTo(0,r*1.45);c.lineTo(-r*.65,r*.35);c.closePath();c.fill();c.stroke();c.fillStyle='#ffb7c7';c.fillRect(-1.5,-r*.25,3,r*.9)})}
 for(const b of bullets){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vx,-b.vy));drawSprite('bolt:'+b.color+':'+b.r+':'+!!b.homing,48,0,0,c=>plasma(c,b));ctx.restore()}
 for(const p of particles){if(state==='playing'||state==='over'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}ctx.globalAlpha=Math.max(0,p.life/.6);if(!fullFX()){ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);continue}ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*.042,p.y-p.vy*.042);ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.stroke()}particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
 if(state!=='ready'&&!inBonus()){drawWingmen();drawSupportDrones()}
-if(state!=='ready'){ctx.save();ctx.translate(x,shipY());if(!inBonus()){ctx.rotate(bank);ctx.scale(1-Math.abs(bank)*.48,1)}drawCosmeticAura();drawEngine();if(shieldTime>0)drawSprite('shieldGlass',72,0,0,fieldGlass);if(magnetTime>0){ctx.strokeStyle='#ffb2df66';ctx.beginPath();ctx.arc(0,0,41,0,Math.PI*2);ctx.stroke()}if(invuln>0){ctx.strokeStyle='#ffe49b';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,shieldTime>0?35:33,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1;const hullColor=flightCosmetics.paint==='stock'?(activeShip.theme?activeShip.color:gun?guns[gun].color:activeShip.color):paintOptions[flightCosmetics.paint][1];drawSprite(['fighter',activeShip.id,hullColor,flightCosmetics.pattern,flightCosmetics.cockpit,flightCosmetics.trail,shipTier,gun].join(':'),76,0,0,c=>fighter(c,activeShip,flightCosmetics,hullColor,shipTier,gun),3);
+if(state!=='ready'){ctx.save();ctx.translate(x,shipY());if(!inBonus()){ctx.rotate(bank);ctx.scale(1-Math.abs(bank)*.48,1)}ctx.scale(1.2,1.2);drawCosmeticAura();drawEngine();if(shieldTime>0)drawSprite('shieldGlass',72,0,0,fieldGlass);if(magnetTime>0){ctx.strokeStyle='#ffb2df66';ctx.beginPath();ctx.arc(0,0,41,0,Math.PI*2);ctx.stroke()}if(invuln>0){ctx.strokeStyle='#ffe49b';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,shieldTime>0?35:33,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=1;const hullColor=flightCosmetics.paint==='stock'?(activeShip.theme?activeShip.color:gun?guns[gun].color:activeShip.color):paintOptions[flightCosmetics.paint][1];drawSprite(['fighter',activeShip.id,hullColor,flightCosmetics.pattern,flightCosmetics.cockpit,flightCosmetics.trail,shipTier,gun].join(':'),76,0,0,c=>fighter(c,activeShip,flightCosmetics,hullColor,shipTier,gun),3);
   if(gun==='drone')for(const dx of [-34,34])drawSprite('pod:green',40,dx,0,c=>paintPod(c,'#c4ffa0'));
   ctx.restore();}
 if(toastTime>0&&state==='playing'){toastTime-=dt;if(toastTime<=0)$('toast').textContent=''} }
@@ -1677,12 +1741,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V2.9.0 · AFTERBURN';
+if(versionLabel)versionLabel.textContent='V2.9.1 · GRAVITY';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='2.9.0';
+const APP_VERSION='2.9.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
