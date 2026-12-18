@@ -1029,11 +1029,31 @@ function renderHangar(){
 }
 function renderCustomize(){
   const sh=ships.find(v=>v.id===profile.selected)||ships[0],c=cosmeticsFor(sh.id);
-  $('panel-title').textContent='Customize · '+sh.name;$('panel-sub').textContent='All styles are available now. Saved separately for each ship; cosmetic only, with no combat advantage.';
-  const group=(key,opts,title)=>'<h3 id="cos-'+key+'">'+title+' <small>'+Object.keys(opts).length+'</small></h3><div class="cosmetic-grid">'+Object.entries(opts).map(([id,[name,col]])=>'<button type="button" class="cosmetic-choice'+(c[key]===id?' selected':'')+'" data-cosmetic="'+key+'" data-style="'+id+'" aria-pressed="'+(c[key]===id)+'"><i style="--swatch:'+(col||sh.color)+'"></i><span>'+name+'</span>'+(c[key]===id?' ✓':'')+'</button>').join('')+'</div>';
-  $('panel-content').innerHTML='<div class="custom-preview" style="--paint:'+hullPaint(sh)+';--trail:'+(trailOptions[c.trail][1]||hullPaint(sh))+';--aura:'+(auraOptions[c.aura][1]||'transparent')+'"><div class="custom-preview-ship aura-'+c.aura+' trail-'+c.trail+' '+(c.trail==='none'?'no-trail':'')+'">'+shipArt(sh)+'</div><strong>'+sh.name.toUpperCase()+'</strong><small>'+paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0]+' · '+auraOptions[c.aura][0]+'</small><small>'+patternOptions[c.pattern][0]+' · '+cockpitOptions[c.cockpit][0]+'</small></div><div class="cosmetic-nav" aria-label="Customization categories">'+[['paint','Paint'],['pattern','Armor'],['cockpit','Cockpit'],['trail','Exhaust'],['aura','Aura']].map(([id,name])=>'<button type="button" data-cosjump="'+id+'">'+name+'</button>').join('')+'</div>'+group('paint',paintOptions,'Hull paint')+group('pattern',patternOptions,'Armor patterns')+group('cockpit',cockpitOptions,'Cockpit lighting')+group('trail',trailOptions,'Engine trails')+group('aura',auraOptions,'Energy effects')+'<button class="hangar-link custom-open" type="button" id="custom-back">← BACK TO HANGAR</button>';
+  $('panel-title').textContent='Customize · '+sh.name;$('panel-sub').textContent='';
+  previewTier=0;
+  const group=(key,opts,title)=>'<h3 id="cos-'+key+'">'+title+' <small>'+Object.keys(opts).length+'</small></h3><div class="cosmetic-grid">'+Object.entries(opts).map(([id,[name,col]])=>'<button type="button" class="cosmetic-choice'+(c[key]===id?' selected':'')+'" data-cosmetic="'+key+'" data-style="'+id+'" aria-pressed="'+(c[key]===id)+'"><i style="--swatch:'+(col||sh.color)+'"></i><span>'+name+'</span>'+'</button>').join('')+'</div>';
+  $('panel-content').innerHTML='<div id="studio"><div class="studio-head"><canvas id="studio-ship" width="360" height="360" role="img" aria-label="Ship preview"></canvas><div class="studio-readout"><strong id="studio-selection" aria-live="polite"></strong><small>Preview evolution</small><div id="studio-stages">'+['I','II','III','IV'].map((n,i)=>'<button type="button" data-stage="'+i+'" aria-pressed="'+(i===0)+'">'+n+'</button>').join('')+'</div></div></div><div class="cosmetic-nav" aria-label="Customization categories">'+[['paint','Paint'],['pattern','Armor'],['cockpit','Cockpit'],['trail','Exhaust'],['aura','Aura']].map(([id,name])=>'<button type="button" data-cosjump="'+id+'">'+name+'</button>').join('')+'</div><div class="studio-options">'+group('paint',paintOptions,'Hull paint')+group('pattern',patternOptions,'Armor patterns')+group('cockpit',cockpitOptions,'Cockpit lighting')+group('trail',trailOptions,'Engine trails')+group('aura',auraOptions,'Energy effects')+'<button class="hangar-link custom-open" type="button" id="custom-back">← BACK TO HANGAR</button></div></div>';
+  $('studio-selection').textContent=paintOptions[c.paint][0]+' · '+trailOptions[c.trail][0];
+  paintStudio(0)
 }
-function selectCosmetic(key,id){if(modalKind!=='customize')return;const opts=cosmeticGroups[key];if(!opts||!Object.hasOwn(opts,id))return;const c=cosmeticsFor(profile.selected);c[key]=id;profile.cosmetics[profile.selected]=c;persistProfile();const scroll=$('flight-panel').querySelector('.panel-scroll'),pos=scroll.scrollTop;renderCustomize();scroll.scrollTop=pos;}
+let previewTier=0,studioTime=0;
+function paintStudio(t){
+ const surface=$('studio-ship');
+ if(!surface||modalKind!=='customize')return;
+ const sh=ships.find(v=>v.id===profile.selected)||ships[0],cos=cosmeticsFor(sh.id);
+ const c=surface.getContext('2d');
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,360,360);
+ c.setTransform(3.52,0,0,3.52,180,164);
+ paintAura(c,cos,t,true);paintJets(c,cos,sh,previewTier,0,t);
+ fighter(c,sh,cos,hullPaint(sh),previewTier)
+}
+
+function selectCosmetic(key,id){if(modalKind!=='customize')return;const opts=cosmeticGroups[key];if(!opts||!Object.hasOwn(opts,id))return;const c=cosmeticsFor(profile.selected);c[key]=id;profile.cosmetics[profile.selected]=c;persistProfile();for(const button of $('studio').querySelectorAll('[data-cosmetic="'+key+'"]')){
+ const active=button.dataset.style===id;
+ button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active))
+}
+$('studio-selection').textContent=opts[id][0];paintStudio(0)}
+
 function selectShip(id){
   const ship=ships.find(sh=>sh.id===id);
   if(!ship||!shipUnlocked(ship)||(modalKind!=='hangar'&&!(modalKind==='setup'&&setupStep===2)))return;
@@ -1135,7 +1155,11 @@ $('panel-content').addEventListener('click',e=>{
 });
 $('panel-content').addEventListener('click',e=>{if(e.target.closest('#confirm-restart'))restartFlight();else if(e.target.closest('#cancel-restart'))closePanel()});
 $('flight-panel').addEventListener('click',e=>{if(e.target===$('flight-panel'))closePanel()});
-$('panel-content').addEventListener('click',e=>{const button=e.target.closest('[data-ship]');if(button)selectShip(button.dataset.ship);const weapon=e.target.closest('[data-super]');if(weapon)selectSuper(weapon.dataset.super);const challenge=e.target.closest('[data-challenge]');if(challenge)selectMode(challenge.dataset.challenge);const diff=e.target.closest('[data-difficulty]');if(diff)selectDifficulty(diff.dataset.difficulty);const rd=e.target.closest('[data-record-difficulty]');if(rd&&modalKind==='records'&&Object.hasOwn(difficulties,rd.dataset.recordDifficulty)){recordDifficulty=rd.dataset.recordDifficulty;renderRecords()}if(e.target.closest('#custom-open'))showPanel('customize');if(e.target.closest('#custom-back')){if(setupStep>=0)openSetupStep(2);else showPanel('hangar');}const custom=e.target.closest('[data-cosmetic]');if(custom)selectCosmetic(custom.dataset.cosmetic,custom.dataset.style);const jump=e.target.closest('[data-cosjump]');if(jump&&modalKind==='customize')$('cos-'+jump.dataset.cosjump)?.scrollIntoView({block:'start'})});
+$('panel-content').addEventListener('click',e=>{const button=e.target.closest('[data-ship]');if(button)selectShip(button.dataset.ship);const weapon=e.target.closest('[data-super]');if(weapon)selectSuper(weapon.dataset.super);const challenge=e.target.closest('[data-challenge]');if(challenge)selectMode(challenge.dataset.challenge);const diff=e.target.closest('[data-difficulty]');if(diff)selectDifficulty(diff.dataset.difficulty);const rd=e.target.closest('[data-record-difficulty]');if(rd&&modalKind==='records'&&Object.hasOwn(difficulties,rd.dataset.recordDifficulty)){recordDifficulty=rd.dataset.recordDifficulty;renderRecords()}if(e.target.closest('#custom-open'))showPanel('customize');if(e.target.closest('#custom-back')){if(setupStep>=0)openSetupStep(2);else showPanel('hangar');}const custom=e.target.closest('[data-cosmetic]');if(custom)selectCosmetic(custom.dataset.cosmetic,custom.dataset.style);const stage=e.target.closest('[data-stage]');if(stage&&modalKind==='customize'){
+ previewTier=Number(stage.dataset.stage);
+ for(const el of $('studio-stages').children)el.setAttribute('aria-pressed',String(el===stage));
+ paintStudio(0)
+}const jump=e.target.closest('[data-cosjump]');if(jump&&modalKind==='customize'){const list=$('studio').querySelector('.studio-options');list.scrollTop=$('cos-'+jump.dataset.cosjump).offsetTop-4}});
 $('hangar').textContent='HANGAR · '+(ships.find(sh=>sh.id===profile.selected)||ships[0]).name.toUpperCase();
 
 updateSuperMenu();
@@ -1631,7 +1655,8 @@ function drawPickupLabel(name,color,labelSize,worldX,py){
 }
 function drawSupportDrones(){for(const d of supportDrones){const c=supportTypes[d.type].color;ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.aim||0);drawSprite('pod:'+c,40,0,0,sc=>paintPod(sc,c));ctx.restore();ctx.save();ctx.translate(d.x,d.y);ctx.strokeStyle=c;ctx.globalAlpha=d.flash>0?.95:.35;ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,d.type==='defenseDrone'?17:13,0,Math.PI*2);ctx.stroke();ctx.restore()}}
 function drawWingmen(){const pos=wingPositions();for(let i=0;i<pos.length;i++){const p=pos[i];ctx.save();ctx.translate(p.x,p.y);ctx.scale(.58,.58);drawSprite('wingman-hull',88,0,0,c=>fighter(c,ships[1],cleanCosmetics(),'#a6ffe7'));facet(ctx,'#95faff',[-4,15],[0,32],[4,15]);ctx.restore()}}
-function drawCosmeticAura(){const type=flightCosmetics.aura;if(type==='none'||reducedMotion||graphicsMode==='low'||qualityStep===2)return;ctx.save();ctx.strokeStyle=auraOptions[type][1];ctx.fillStyle=auraOptions[type][1];ctx.globalAlpha=.45;ctx.lineWidth=1.5;const a=time*1.8;if(type==='halo'){ctx.beginPath();ctx.arc(0,0,38+Math.sin(a)*2,0,Math.PI*2);ctx.stroke()}else if(type==='orbit'){for(const sign of [-1,1]){ctx.beginPath();ctx.ellipse(0,0,38,15,sign*a,0,Math.PI*2);ctx.stroke()}}else if(type==='grid'){ctx.beginPath();for(let i=0;i<=6;i++){const r=i*Math.PI/3+a*.3;ctx.lineTo(Math.cos(r)*39,Math.sin(r)*39)}ctx.stroke()}else if(type==='spark'){for(let i=0;i<6;i++){const r=a+i*Math.PI/3;ctx.fillRect(Math.cos(r)*38-2,Math.sin(r)*30-2,4,4)}}else if(type==='crown'){for(let i=0;i<8;i++){const r=a+i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(r-.12)*29,Math.sin(r-.12)*29);ctx.lineTo(Math.cos(r)*44,Math.sin(r)*44);ctx.lineTo(Math.cos(r+.12)*29,Math.sin(r+.12)*29);ctx.stroke()}}else if(type==='radar'){ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,39,a,a+.7);ctx.closePath();ctx.globalAlpha=.19;ctx.fill()}else if(type==='diamond'){ctx.rotate(a*.35);for(const r of [29,41]){ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.stroke()}}else if(type==='eclipse'){ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,39,a,a+Math.PI*1.45);ctx.stroke();ctx.globalAlpha=.15;ctx.beginPath();ctx.arc(0,0,43,0,Math.PI*2);ctx.stroke()}else{ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke();for(let i=0;i<8;i++){const r=a+i*Math.PI/4;ctx.save();ctx.translate(Math.cos(r)*39,Math.sin(r)*39);ctx.rotate(r);ctx.strokeRect(-3,-3,6,6);ctx.restore()}}ctx.restore()}
+function drawCosmeticAura(){paintAura(ctx,flightCosmetics,time,false)}
+function paintAura(ctx,flightCosmetics,time,preview){const type=flightCosmetics.aura;if(type==='none'||(!preview&&(reducedMotion||graphicsMode==='low'||qualityStep===2)))return;ctx.save();ctx.strokeStyle=auraOptions[type][1];ctx.fillStyle=auraOptions[type][1];ctx.globalAlpha=.45;ctx.lineWidth=1.5;const a=time*1.8;if(type==='halo'){ctx.beginPath();ctx.arc(0,0,38+Math.sin(a)*2,0,Math.PI*2);ctx.stroke()}else if(type==='orbit'){for(const sign of [-1,1]){ctx.beginPath();ctx.ellipse(0,0,38,15,sign*a,0,Math.PI*2);ctx.stroke()}}else if(type==='grid'){ctx.beginPath();for(let i=0;i<=6;i++){const r=i*Math.PI/3+a*.3;ctx.lineTo(Math.cos(r)*39,Math.sin(r)*39)}ctx.stroke()}else if(type==='spark'){for(let i=0;i<6;i++){const r=a+i*Math.PI/3;ctx.fillRect(Math.cos(r)*38-2,Math.sin(r)*30-2,4,4)}}else if(type==='crown'){for(let i=0;i<8;i++){const r=a+i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(r-.12)*29,Math.sin(r-.12)*29);ctx.lineTo(Math.cos(r)*44,Math.sin(r)*44);ctx.lineTo(Math.cos(r+.12)*29,Math.sin(r+.12)*29);ctx.stroke()}}else if(type==='radar'){ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,39,a,a+.7);ctx.closePath();ctx.globalAlpha=.19;ctx.fill()}else if(type==='diamond'){ctx.rotate(a*.35);for(const r of [29,41]){ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.stroke()}}else if(type==='eclipse'){ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,39,a,a+Math.PI*1.45);ctx.stroke();ctx.globalAlpha=.15;ctx.beginPath();ctx.arc(0,0,43,0,Math.PI*2);ctx.stroke()}else{ctx.beginPath();ctx.arc(0,0,39,0,Math.PI*2);ctx.stroke();for(let i=0;i<8;i++){const r=a+i*Math.PI/4;ctx.save();ctx.translate(Math.cos(r)*39,Math.sin(r)*39);ctx.rotate(r);ctx.strokeRect(-3,-3,6,6);ctx.restore()}}ctx.restore()}
 // V3.0. Deterministic visual layers never consume combat randomness.
 function cinemaDetail(){
  if(reducedMotion||graphicsMode==='low'||qualityStep===2)return 0;
@@ -1983,7 +2008,10 @@ function starField(dt,t){
 
 function drawEngine(){
  thrusters();
-  if(flightCosmetics.trail==='none'||reducedMotion||graphicsMode==='low'||qualityStep===2)return;
+ if(!reducedMotion&&graphicsMode!=='low'&&qualityStep!==2)paintJets(ctx,flightCosmetics,activeShip,shipTier,bank,time)
+}
+function paintJets(ctx,flightCosmetics,activeShip,shipTier,bank,time){
+  if(flightCosmetics.trail==='none')return;
   const len=12+Math.abs(bank)*25+Math.sin(time*24)*4;ctx.save();
   for(const off of (shipTier>=2?[-13,-7,7,13]:[-7,7])){
     ctx.fillStyle=flightCosmetics.trail==='prism'?['#66eaff','#ff79cf','#ffe096'][Math.floor(time*3+off+30)%3]:trailOptions[flightCosmetics.trail][1]||hullPaint(activeShip);const t=flightCosmetics.trail;if(t==='comet'){ctx.globalAlpha=.65;ctx.beginPath();ctx.moveTo(off-5,17);ctx.lineTo(off,17+len*2.6);ctx.lineTo(off+5,17);ctx.fill();continue}if(t==='pulse'){ctx.strokeStyle=ctx.fillStyle;ctx.globalAlpha=.65;for(let i=0;i<3;i++){const d=8+i*8+(time*20)%8;ctx.strokeRect(off-4+i,17+d,8-i*2,3)}continue}if(t==='frost'){ctx.globalAlpha=.38;for(let i=0;i<4;i++){const d=i*6+(time*16)%6;ctx.fillRect(off-3+(i%2)*3,18+d,4,4)}continue}if(t==='twin'){ctx.globalAlpha=.85;ctx.fillRect(off-3,17,2,len+14);ctx.fillRect(off+1,17,2,len+14);continue}if(t==='crimson'){ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(off-4,17);ctx.lineTo(off,17+len*1.8);ctx.lineTo(off+4,17);ctx.fill();continue}const flame=ctx.fillStyle;facet(ctx,alloy(ctx,0,16,0,44,'#f9ffff',flame,'transparent'),[off-4,16],[off,25+len*1.4],[off+4,16]);
@@ -2405,6 +2433,7 @@ function frame(now){
   // Substep simulation during modest stalls; cap catch-up at 100ms to avoid teleporting hazards.
   const dt=Math.min(elapsed,.1);
   if(!document.hidden){
+    if(modalKind==='customize'&&!reducedMotion&&now-studioTime>=40){studioTime=now;paintStudio(now*.001)}
     if(state==='playing'){
       if(lastDrawnState==='playing')trackPerformance(elapsed);
       if(dt>0){const steps=Math.ceil(dt/.025),step=dt/steps;for(let i=0;i<steps&&state==='playing';i++)update(step)}
@@ -2438,12 +2467,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V3.3.1 · BEYOND THE STARS';
+if(versionLabel)versionLabel.textContent='V3.3.2 · BEYOND THE STARS';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='3.3.1';
+const APP_VERSION='3.3.2';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
