@@ -22,7 +22,7 @@ const spriteCache=new Map(),labelWidths=new Map();
 // Resolution is independent of world/steering coordinates. Never resize the game world to improve FPS.
 const PIXEL_BUDGETS=[1000000,650000,420000],SPRITE_SCALE=2;
 let stableWindows=0,recoveryDelay=10;
-let graphicsMode='auto',qualityStep=0,perfElapsed=0,perfFrames=0,slowWindows=0,measuredFPS=null;
+let graphicsMode='ultra',qualityStep=0,perfElapsed=0,perfFrames=0,slowWindows=0,measuredFPS=null;
 const presets=['auto','low','standard','high','ultra'];
 try{const saved=localStorage.getItem('neon-drift-graphics');if(presets.includes(saved))graphicsMode=saved}catch{}
 function presetName(){return graphicsMode[0].toUpperCase()+graphicsMode.slice(1)}
@@ -39,8 +39,8 @@ const soundNotes={gear:[[117,58,.29,0,.45],[340,124,.14,.16,.28]],boost:[[80,440
 function sfx(kind){if(muted||!audioCtx||audioCtx.state!=='running'||document.hidden||state==='paused'||state==='ready')return;try{for(const [from,to,duration,delay,volume] of soundNotes[kind]||[]){if(activeAudioVoices>=MAX_AUDIO_VOICES)break;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),at=audioCtx.currentTime+delay;osc.type=kind==='hit'||kind==='rock'?'triangle':'sine';osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+duration);gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);osc.connect(gain);gain.connect(audioMaster);osc.start(at);osc.stop(at+duration+.02);activeAudioVoices++;osc.onended=()=>{activeAudioVoices=Math.max(0,activeAudioVoices-1);osc.disconnect();gain.disconnect()}}}catch{}}
 $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('neon-drift-muted',String(muted))}catch{}soundUI();if(!muted)unlockAudio();audioGate()});soundUI();
 const deviceMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-let motionChoice='System';
-try{const stored=localStorage.getItem('nd-motion');if(['Full','Gentle'].includes(stored))motionChoice=stored}catch{}
+let motionChoice='Full';
+try{const stored=localStorage.getItem('nd-motion');if(['Full','Gentle','System'].includes(stored))motionChoice=stored}catch{}
 let reducedMotion=motionChoice==='Gentle'||(motionChoice==='System'&&deviceMotion);
 function cycleMotion(){
  motionChoice=({System:'Full',Full:'Gentle',Gentle:'System'})[motionChoice];
@@ -48,9 +48,7 @@ function cycleMotion(){
  try{localStorage.setItem('nd-motion',motionChoice)}catch{}
  sceneDirty=true;renderHomeSettings()
 }
-// Docking is a game sequence, not a decorative CSS animation. Default on even if
-// the OS requests reduced motion; use restrained motion in that case. Players
-// can explicitly turn the sequence off without changing their system settings.
+// Cinematic docking is the default. Saved flight and docking choices take priority.
 let dockingCinematics=true;
 try{dockingCinematics=localStorage.getItem('neon-drift-docking-cinematics')!=='off'}catch{}
 // Independent save so older pilot profiles and flight records stay intact.
@@ -2440,12 +2438,12 @@ body.mode-iphone.intermission .upgrade-option{padding:4px 7px}
 #dock-transition{pointer-events:auto}
 `;document.head.append(patch);
 const versionLabel=document.querySelector('.brand small');
-if(versionLabel)versionLabel.textContent='V3.3.0 · BEYOND THE STARS';
+if(versionLabel)versionLabel.textContent='V3.3.1 · BEYOND THE STARS';
 
 
 // iOS reports different safe areas for legacy translucent and fresh installs.
 // Measure only on viewport/lifecycle events, never during steering or frame drawing.
-const APP_VERSION='3.3.0';
+const APP_VERSION='3.3.1';
 const standaloneApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isInstalledPhone=()=>standaloneApp()&&/iPhone|iPod/.test(navigator.userAgent);
 const insetProbe=document.createElement('div');insetProbe.id='nd-inset-probe';insetProbe.setAttribute('aria-hidden','true');document.body.appendChild(insetProbe);
